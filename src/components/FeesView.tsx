@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, Printer, Search, Trash2, Wallet, User } from 'lucide-react';
 import type {
   InvoiceGroup,
@@ -17,9 +17,15 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { DateRangeFilter } from './DateRangeFilter';
 import {
   AuthorizedSignatureBlock,
+  clearReceiptCustomNoteForKey,
   ExportPdfButton,
+  getReceiptCustomNote,
+  getReceiptCustomNoteForKey,
+  hasIndividualReceiptNote,
+  ReceiptCustomNote,
   ReceiptFooterAddress,
   ReceiptWatermark,
+  saveReceiptCustomNoteForKey,
 } from './ReceiptChrome';
 import { EmptyState, inputClass } from './ui';
 
@@ -46,6 +52,8 @@ export function FeesView({
   const [receiptSearch, setReceiptSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [customReceiptNote, setCustomReceiptNote] = useState<string>('');
+  const [hasCustomOverride, setHasCustomOverride] = useState(false);
   const receiptRef = useRef<HTMLElement>(null);
 
   const filteredGroups = useMemo(
@@ -162,6 +170,15 @@ export function FeesView({
     if (!selectedStudentKey) return studentOptions[0] || null;
     return studentOptions.find((s) => s.key === selectedStudentKey) || null;
   }, [studentOptions, selectedStudentKey]);
+
+  const activeReceiptKey = activeStudent
+    ? `student:${activeStudent.studentId || activeStudent.key}`
+    : '';
+
+  useEffect(() => {
+    setCustomReceiptNote(getReceiptCustomNoteForKey(activeReceiptKey));
+    setHasCustomOverride(hasIndividualReceiptNote(activeReceiptKey));
+  }, [activeReceiptKey]);
 
   const activeLedger = useMemo(() => {
     if (!activeStudent) return { invoices: [], payments: [], billed: 0, paid: 0, due: 0 };
@@ -372,6 +389,58 @@ export function FeesView({
             </div>
           </div>
 
+          {activeStudent && (
+            <div className="no-print max-w-3xl mx-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <label
+                htmlFor="custom-receipt-note"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0"
+              >
+                Note for {activeStudent.name}&apos;s Receipt:
+              </label>
+              <input
+                id="custom-receipt-note"
+                type="text"
+                value={customReceiptNote}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomReceiptNote(val);
+                  saveReceiptCustomNoteForKey(activeReceiptKey, val);
+                  setHasCustomOverride(true);
+                }}
+                placeholder="Write a custom note for this student's receipt…"
+                className={`${inputClass} py-1.5 text-xs flex-1`}
+              />
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                {customReceiptNote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomReceiptNote('');
+                      saveReceiptCustomNoteForKey(activeReceiptKey, '');
+                      setHasCustomOverride(true);
+                    }}
+                    className="text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+                {hasCustomOverride && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearReceiptCustomNoteForKey(activeReceiptKey);
+                      setCustomReceiptNote(getReceiptCustomNote());
+                      setHasCustomOverride(false);
+                    }}
+                    className="text-[11px] font-medium text-blue-600 hover:underline"
+                  >
+                    Use Default
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {!activeStudent ? (
             <EmptyState
               title="No students found"
@@ -551,6 +620,7 @@ export function FeesView({
                 </div>
                 <AuthorizedSignatureBlock label="Authorized Signature · Computer Training Land" />
               </div>
+              <ReceiptCustomNote text={customReceiptNote} receiptKey={activeReceiptKey} />
               <ReceiptFooterAddress />
             </article>
           )}

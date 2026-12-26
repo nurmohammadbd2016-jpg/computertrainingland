@@ -170,3 +170,75 @@ export async function exportElementToPdf(
 
   pdf.save(sanitizeFilename(filename, 'pdf'));
 }
+
+/**
+ * Exports multiple DOM elements (e.g., multiple course certificates) into a single
+ * multi-page A4 PDF with one element fitted neatly per page.
+ */
+export async function exportElementsToPdf(
+  elements: HTMLElement[],
+  filename: string,
+  options?: {
+    orientation?: 'portrait' | 'landscape';
+    marginMm?: number;
+    password?: string;
+  }
+): Promise<void> {
+  const validElements = elements.filter(Boolean);
+  if (validElements.length === 0) return;
+
+  const orientation = options?.orientation ?? 'landscape';
+  const margin = options?.marginMm ?? (orientation === 'landscape' ? 6 : 8);
+  const cleanPassword = String(options?.password || '').trim();
+
+  const pdfConfig: jsPDFOptions = {
+    orientation,
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  };
+  if (cleanPassword) {
+    pdfConfig.encryption = {
+      userPassword: cleanPassword,
+      ownerPassword: `${cleanPassword}-CTL`,
+      userPermissions: ['print'],
+    };
+  }
+  const pdf = new jsPDF(pdfConfig);
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const usableW = pageW - margin * 2;
+  const usableH = pageH - margin * 2;
+
+  for (let i = 0; i < validElements.length; i += 1) {
+    const el = validElements[i];
+    const { width, height } = await prepareCapture(el);
+    const dataUrl = await toPng(el, {
+      cacheBust: true,
+      pixelRatio: 2,
+      backgroundColor: '#ffffff',
+      width,
+      height,
+      filter: captureFilter,
+    });
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Could not decode captured page for PDF.'));
+      img.src = dataUrl;
+    });
+    if (i > 0) pdf.addPage();
+    const imgAspect = img.height / img.width;
+    let renderW = usableW;
+    let renderH = renderW * imgAspect;
+    if (renderH > usableH) {
+      renderH = usableH;
+      renderW = renderH / imgAspect;
+    }
+    const x = (pageW - renderW) / 2;
+    const y = (pageH - renderH) / 2;
+    pdf.addImage(dataUrl, 'PNG', x, y, renderW, renderH, undefined, 'FAST');
+  }
+
+  pdf.save(sanitizeFilename(filename, 'pdf'));
+}

@@ -108,3 +108,82 @@
   animation-fill-mode: forwards;
 }
 
+@keyframes ctl-float-gentle {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes ctl-float-card {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.ctl-float-card-a {
+  animation: ctl-float-card 4.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ctl-float-card-b {
+  animation: ctl-float-card 5.2s ease-in-out 0.8s infinite;
+  will-change: transform;
+}
+
+.ctl-float-card-c {
+  animation: ctl-float-card 4.8s ease-in-out 1.4s infinite;
+  will-change: transform;
+}
+
+@keyframes ctl-float-alt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 7px, 0);
+  }
+}
+
+@keyframes ctl-hero-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes ctl-blob-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4px, -6px, 0) scale(1.03);
+  }
+}
+
+.ctl-float-slow {
+  animation: ctl-float-gentle 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ctl-float-alt {
+  animation: ctl-float-alt 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ctl-hero-bob {
+  animation: ctl-hero-bob 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ctl-blob-drift {
+  animation: ctl-blob-drift 9s ease-in-out infinite;
+  will-change: transform;
+}

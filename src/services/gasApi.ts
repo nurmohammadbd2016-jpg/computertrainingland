@@ -55,6 +55,8 @@ const STUDENT_KEY_ALIASES: Record<string, string> = {
   'certificate issue date': 'Certificate Issue Date',
   'issue date': 'Certificate Issue Date',
   'certificate grade': 'Certificate Grade',
+  'certificate courses json': 'Certificate Courses JSON',
+  'certificate courses': 'Certificate Courses JSON',
 };
 
 function normalizePlainTextRows<T>(rows: unknown): T[] {
@@ -1162,5 +1164,55 @@ export async function setGroupChatSettingsInGas(
   });
 }
 
+export async function fetchLandingConfigFromGas(
+  webAppUrl: string
+): Promise<{ ok: boolean; config: Record<string, unknown> | null }> {
+  return postGas(webAppUrl, {
+    action: 'getLandingConfig',
+  });
+}
 
+export async function saveLandingConfigToGas(
+  webAppUrl: string,
+  token: string,
+  config: Record<string, unknown>
+): Promise<{ ok: boolean; updatedAt?: string; config?: Record<string, unknown> }> {
+  return postGas(webAppUrl, {
+    action: 'saveLandingConfig',
+    token,
+    config,
+  });
+}
 
+export interface VerifiedCertificateInfo {
+  status: string;
+  studentName: string;
+  studentId: string;
+  course: string;
+  certNo: string;
+  issueDate: string;
+  startDate: string;
+  endDate: string;
+  grade: string;
+  photo: string;
+  verifiedAt: string;
+}
+
+export async function verifyCertificateFromGas(
+  webAppUrl: string,
+  certNo: string,
+  studentId?: string
+): Promise<{
+  ok: boolean;
+  found: boolean;
+  disabled?: boolean;
+  locked?: boolean;
+  message?: string;
+  certificate?: VerifiedCertificateInfo;
+}> {
+  return postGas(webAppUrl, {
+    action: 'verifyCertificate',
+    certNo,
+    studentId: studentId || '',
+  });
+}

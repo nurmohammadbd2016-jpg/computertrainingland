@@ -24,6 +24,7 @@ import {
   FileSpreadsheet,
   Bell,
   CheckSquare,
+  Globe,
 } from 'lucide-react';
 import type {
   NavSection,
@@ -43,6 +44,7 @@ import {
   deleteRecordFromGas,
   deleteSettingFromGas,
   fetchAllDataFromGas,
+  fetchLandingConfigFromGas,
   fetchStudentPortalDataFromGas,
   fetchTeacherPortalDataFromGas,
   getInitialGasUrl,
@@ -51,6 +53,7 @@ import {
   runSetupSheetsInGas,
   saveAttendanceToGas,
   saveGasUrl,
+  saveLandingConfigToGas,
   saveTeacherAttendanceToGas,
   sendAdminMessageToGas,
   sendGroupMessageToGas,
@@ -64,9 +67,18 @@ import {
 } from './services/gasApi';
 import { buildInvoiceGroups, buildUnifiedTransactions } from './utils/format';
 import { BRAND_LOGO_URL } from './utils/image';
+import {
+  loadLandingConfigLocal,
+  normalizeLandingConfig,
+  resetLandingConfigLocal,
+  saveLandingConfigLocal,
+  type LandingPageConfig,
+} from './utils/landingConfig';
 import { LanguageToggle, useLanguage } from './i18n/LanguageContext';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ConnectionModal } from './components/ConnectionModal';
+import { LandingPageView } from './components/LandingPageView';
+import { LandingPageEditorView } from './components/LandingPageEditorView';
 import { LoginView } from './components/LoginView';
 import { SetupGuideView } from './components/SetupGuideView';
 import { DashboardView } from './components/DashboardView';
@@ -115,6 +127,7 @@ const NAV_ITEMS: Array<{
   { id: 'courses', labelKey: 'nav.courses', fallback: 'Courses & Settings', icon: BookOpen },
   { id: 'attendance', labelKey: 'nav.attendance', fallback: 'Attendance', icon: ClipboardCheck },
   { id: 'portal', labelKey: 'nav.portal', fallback: 'Portal, Classroom & Chat', icon: Bell },
+  { id: 'homepage', labelKey: 'nav.homepage', fallback: 'Homepage Editor', icon: Globe },
   { id: 'reports', labelKey: 'nav.reports', fallback: 'Reports', icon: BarChart3 },
   { id: 'setup', labelKey: 'nav.setup', fallback: 'Apps Script Guide', icon: FileCode2 },
 ];
@@ -184,6 +197,10 @@ export default function App() {
   const [webAppUrl, setWebAppUrl] = useState<string>(() => getInitialGasUrl());
   const [connectionModalOpen, setConnectionModalOpen] = useState<boolean>(false);
   const [showPublicSetup, setShowPublicSetup] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [landingConfig, setLandingConfig] = useState<LandingPageConfig>(() =>
+    loadLandingConfigLocal()
+  );
 
   // Silently sync deployed Google Apps Script URL from /gas-config.json or env without prompting
   useEffect(() => {
@@ -198,6 +215,26 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Silently load published Landing Page config from Google Apps Script cloud if available
+  useEffect(() => {
+    if (!webAppUrl) return;
+    let active = true;
+    void fetchLandingConfigFromGas(webAppUrl)
+      .then((res) => {
+        if (active && res && res.ok && res.config) {
+          const normalized = normalizeLandingConfig(res.config);
+          setLandingConfig(normalized);
+          saveLandingConfigLocal(normalized);
+        }
+      })
+      .catch(() => {
+        // Older Code.gs without getLandingConfig keeps local/default config silently
+      });
+    return () => {
+      active = false;
+    };
+  }, [webAppUrl]);
 
   // Session token lives strictly in memory
   const [sessionToken, setSessionToken] = useState<string>('');
@@ -417,7 +454,54 @@ export default function App() {
     setTeacherPortalData(null);
     setData(EMPTY_WORKSPACE);
     setSection('dashboard');
+    setShowLogin(false);
     notify('info', 'Signed out.');
+  }
+
+  async function handleSaveLandingConfig(
+    next: LandingPageConfig
+  ): Promise<{ syncedToCloud: boolean; note?: string }> {
+    const stamped: LandingPageConfig = { ...next, updatedAt: new Date().toISOString() };
+    setLandingConfig(stamped);
+    saveLandingConfigLocal(stamped);
+    if (!webAppUrl || !sessionToken) {
+      return {
+        syncedToCloud: false,
+        note: 'Saved locally on this browser. Connect Google Apps Script to sync across all devices.',
+      };
+    }
+    try {
+      await saveLandingConfigToGas(
+        webAppUrl,
+        sessionToken,
+        stamped as unknown as Record<string, unknown>
+      );
+      return { syncedToCloud: true };
+    } catch (err) {
+      return {
+        syncedToCloud: false,
+        note:
+          err instanceof Error
+            ? `Saved locally. Cloud sync note: ${err.message}`
+            : 'Saved locally. Update Code.gs (v10) to sync across all devices.',
+      };
+    }
+  }
+
+  async function handleResetLandingConfig() {
+    const fresh = resetLandingConfigLocal();
+    setLandingConfig(fresh);
+    if (webAppUrl && sessionToken) {
+      try {
+        await saveLandingConfigToGas(
+          webAppUrl,
+          sessionToken,
+          fresh as unknown as Record<string, unknown>
+        );
+      } catch {
+        // ignore if Code.gs not updated yet
+      }
+    }
   }
 
   function openNewTx(type: TransactionType = 'Income') {
@@ -1181,8 +1265,37 @@ export default function App() {
     );
   }
 
-  // Unauthenticated Login View
+  // Unauthenticated Homepage / Landing Page & Login View
   if (!sessionToken) {
+    if (!showLogin) {
+      return (
+        <>
+          <LandingPageView
+            config={landingConfig}
+            darkMode={darkMode}
+            onToggleTheme={() => setDarkMode((d) => !d)}
+            onOpenLogin={() => setShowLogin(true)}
+            webAppUrl={webAppUrl}
+          />
+          <ConnectionModal
+            open={connectionModalOpen}
+            initialUrl={webAppUrl}
+            canDismiss={!!webAppUrl}
+            onSave={handleSaveConnection}
+            onClose={() => setConnectionModalOpen(false)}
+            onOpenSetupGuide={() => {
+              setConnectionModalOpen(false);
+              setShowPublicSetup(true);
+            }}
+          />
+          <ToastStack
+            toasts={toasts}
+            onDismiss={(id) => setToasts((p) => p.filter((toast) => toast.id !== id))}
+          />
+        </>
+      );
+    }
+
     return (
       <>
         <LoginView
@@ -1192,6 +1305,7 @@ export default function App() {
           onOpenConnection={() => setConnectionModalOpen(true)}
           onOpenSetupGuide={() => setShowPublicSetup(true)}
           onLoginSuccess={handleLoginSuccess}
+          onBackHome={() => setShowLogin(false)}
         />
         <ConnectionModal
           open={connectionModalOpen}
@@ -1620,6 +1734,7 @@ export default function App() {
                 <StudentsView
                   students={data.students}
                   courses={data.settings.courses}
+                  invoices={data.invoices}
                   sheetCourseColors={data.settings.courseColors}
                   prefillSlot={studentPrefillSlot}
                   readOnly={isReadOnlyUser}
@@ -1775,6 +1890,17 @@ export default function App() {
                       groupChatLocked: locked,
                     });
                   }}
+                />
+              )}
+              {section === 'homepage' && !isReadOnlyUser && (
+                <LandingPageEditorView
+                  config={landingConfig}
+                  sheetCourses={data.settings.courses}
+                  darkMode={darkMode}
+                  webAppUrl={webAppUrl}
+                  onSaveConfig={handleSaveLandingConfig}
+                  onResetConfig={handleResetLandingConfig}
+                  onNotify={notify}
                 />
               )}
               {section === 'reports' && !isReadOnlyUser && (

@@ -48,6 +48,7 @@ import {
   Image as ImageIcon,
   ChevronDown,
   ChevronUp,
+  FileDown,
 } from 'lucide-react';
 import type {
   ChatMessageRecord,
@@ -80,14 +81,18 @@ import {
   submitQuizAttemptToGas,
 } from '../services/gasApi';
 import { encodeStudentQrPayload } from './AttendanceQrPanels';
+import { SingleCourseCertificateCard } from './CertificatePanel';
 import { StudentIdBackCard, StudentIdFrontCard } from './StudentIdCardPanel';
 import {
   AuthorizedSignatureBlock,
   ExportJpgButton,
   ExportPdfButton,
+  ReceiptCustomNote,
   ReceiptFooterAddress,
   ReceiptWatermark,
 } from './ReceiptChrome';
+import { getEffectiveCertificateCourses } from '../utils/certificates';
+import { exportElementsToPdf } from '../utils/pdf';
 import { EmptyState } from './ui';
 import {
   DashboardNotificationStrip,
@@ -268,6 +273,9 @@ export function StudentPortalView({
 
   const receiptRef = useRef<HTMLElement>(null);
   const certRef = useRef<HTMLElement>(null);
+  const multiCertRefs = useRef<Array<HTMLElement | null>>([]);
+  const [certViewSelection, setCertViewSelection] = useState<string>('all');
+  const [exportingAllCerts, setExportingAllCerts] = useState(false);
   const govtCardRef = useRef<HTMLElement>(null);
   const idPairRef = useRef<HTMLDivElement>(null);
   const idFrontRef = useRef<HTMLDivElement>(null);
@@ -651,14 +659,49 @@ export function StudentPortalView({
     }, 30);
   }
 
+  const certCourses = useMemo(
+    () => (student ? getEffectiveCertificateCourses(student) : []),
+    [student]
+  );
   const effectiveCertNo =
+    certCourses[0]?.certNo ||
     student?.['Certificate No'] ||
     `CTL-${todayISO().slice(0, 4)}-${student?.['Student ID'] || student?.rowIndex || ''}`;
-  const effectiveCertGrade = student?.['Certificate Grade'] || '';
-  const effectiveCertIssueDate =
-    student?.['Certificate Issue Date'] ||
-    student?.['Course Ending Date'] ||
-    todayISO();
+  const hasMultipleCertCourses = certCourses.length > 1;
+  const activeCertView = hasMultipleCertCourses ? certViewSelection : '0';
+  const activeSingleCertIndex = useMemo(() => {
+    const idx = Number(activeCertView);
+    if (!Number.isFinite(idx) || idx < 0 || idx >= certCourses.length) return 0;
+    return idx;
+  }, [activeCertView, certCourses.length]);
+  const activeSingleCertEntry = certCourses[activeSingleCertIndex] || certCourses[0];
+
+  async function handleExportAllStudentCertsPdf() {
+    const nodes = multiCertRefs.current
+      .slice(0, certCourses.length)
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (nodes.length === 0) return;
+    setExportingAllCerts(true);
+    try {
+      await exportElementsToPdf(
+        nodes,
+        `Certificates-${fileSlug}-${nodes.length}-courses.pdf`,
+        {
+          orientation: 'landscape',
+          password: certPdfPassword || undefined,
+        }
+      );
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof Error
+          ? err.message
+          : 'Failed to export multi-page PDF. Try Print instead.'
+      );
+    } finally {
+      setExportingAllCerts(false);
+    }
+  }
 
   const receiptTotals = useMemo(() => {
     const invs = portalData?.invoices || [];
@@ -2626,6 +2669,9 @@ export function StudentPortalView({
                       </div>
                       <AuthorizedSignatureBlock label="Authorized Signature · Computer Training Land" />
                     </div>
+                    <ReceiptCustomNote
+                      receiptKey={`student:${student['Student ID'] || student.rowIndex || student['Student Name']}`}
+                    />
                     <ReceiptFooterAddress />
                   </article>
                 </div>
@@ -3055,7 +3101,11 @@ export function StudentPortalView({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 no-print">
                     <div>
-                      <h2 className="text-lg font-bold">My Certificate</h2>
+                      <h2 className="text-lg font-bold">
+                        {hasMultipleCertCourses
+                          ? `My Certificates (${certCourses.length} Courses)`
+                          : 'My Certificate'}
+                      </h2>
                     </div>
                     {canViewCertificate && (
                       downloadDisabledByAdmin ? (
@@ -3074,26 +3124,48 @@ export function StudentPortalView({
                               Celebrate
                             </button>
                           )}
-                          <ExportJpgButton
-                            targetRef={certRef}
-                            filename={`Certificate-${fileSlug}.jpg`}
-                            label="Export as JPG"
-                          />
-                          <ExportPdfButton
-                            targetRef={certRef}
-                            filename={`Certificate-${fileSlug}.pdf`}
-                            label="Export Protected PDF"
-                            orientation="landscape"
-                            fitSinglePage
-                            password={certPdfPassword || undefined}
-                          />
+                          {activeCertView === 'all' && hasMultipleCertCourses ? (
+                            <button
+                              type="button"
+                              disabled={exportingAllCerts}
+                              onClick={() => void handleExportAllStudentCertsPdf()}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 whitespace-nowrap shadow-sm"
+                            >
+                              {exportingAllCerts ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <FileDown className="w-3.5 h-3.5" />
+                              )}
+                              {exportingAllCerts
+                                ? 'Generating PDF…'
+                                : `Export All Protected PDF (${certCourses.length})`}
+                            </button>
+                          ) : (
+                            <>
+                              <ExportJpgButton
+                                targetRef={certRef}
+                                filename={`Certificate-${fileSlug}-${(activeSingleCertEntry?.course || 'course').replace(/\s+/g, '_')}.jpg`}
+                                label="Export as JPG"
+                              />
+                              <ExportPdfButton
+                                targetRef={certRef}
+                                filename={`Certificate-${fileSlug}-${(activeSingleCertEntry?.course || 'course').replace(/\s+/g, '_')}.pdf`}
+                                label="Export Protected PDF"
+                                orientation="landscape"
+                                fitSinglePage
+                                password={certPdfPassword || undefined}
+                              />
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={() => window.print()}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2186F5] hover:bg-blue-600 text-white text-xs font-semibold"
                           >
                             <Printer className="w-3.5 h-3.5" />
-                            Print Certificate
+                            {activeCertView === 'all' && hasMultipleCertCourses
+                              ? `Print All (${certCourses.length})`
+                              : 'Print Certificate'}
                           </button>
                         </div>
                       )
@@ -3135,100 +3207,74 @@ export function StudentPortalView({
                     </div>
                   )}
 
+                  {canViewCertificate && hasMultipleCertCourses && (
+                    <div className="no-print flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCertViewSelection('all')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                          activeCertView === 'all'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-emerald-400'
+                        }`}
+                      >
+                        All Certificates ({certCourses.length})
+                      </button>
+                      {certCourses.map((entry, idx) => (
+                        <button
+                          key={`student-cert-tab-${idx}`}
+                          type="button"
+                          onClick={() => setCertViewSelection(String(idx))}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                            activeCertView === String(idx)
+                              ? 'border-[#1A73E8] bg-[#1A73E8] text-white'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-300'
+                          }`}
+                        >
+                          {idx + 1}. {entry.course}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {canViewCertificate ? (
                     <div className="overflow-x-auto pb-2">
-                      <article
-                        ref={certRef}
-                        className="print-sheet relative mx-auto w-[960px] max-w-full bg-white text-slate-900 p-5 shadow-md rounded-xl overflow-hidden"
-                      >
-                        <div className="relative border-[6px] border-[#1D4ED8] p-2 rounded-sm">
-                          <div className="relative border-2 border-[#D97706] px-10 py-8 overflow-hidden flex flex-col justify-between min-h-[580px]">
-                            <ReceiptWatermark sizeClass="w-[340px] h-[340px]" opacityClass="opacity-[0.07]" />
-                            <div className="relative z-10 flex items-start justify-between gap-4">
-                              <div className="text-xs font-mono text-slate-600 min-w-[150px]">
-                                <p>
-                                  <strong>Cert No:</strong>{' '}
-                                  {effectiveCertNo}
-                                </p>
-                                <p className="mt-0.5">
-                                  <strong>ID:</strong> {student['Student ID'] || `ROW-${student.rowIndex}`}
-                                </p>
+                      {activeCertView === 'all' && hasMultipleCertCourses ? (
+                        <div className="space-y-6 print:space-y-0">
+                          {certCourses.map((entry, idx) => (
+                            <div
+                              key={`student-all-cert-${idx}`}
+                              className={idx < certCourses.length - 1 ? 'print:break-after-page' : ''}
+                            >
+                              <div className="no-print mx-auto w-[960px] max-w-full mb-1.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+                                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                  Certificate {idx + 1} of {certCourses.length}: {entry.course}
+                                </span>
+                                <span className="font-mono text-[11px]">{entry.certNo || '—'}</span>
                               </div>
-                              <div className="flex flex-col items-center text-center">
-                                <img src={BRAND_LOGO_URL} alt="CTL" className="w-20 h-20 object-contain mb-2" />
-                                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1D4ED8] uppercase">
-                                  Computer Training Land
-                                </h2>
-                                <p className="text-xs font-medium text-emerald-700 tracking-wider uppercase">
-                                  Skill Development &amp; IT Training Institute · Dinajpur
-                                </p>
-                              </div>
-                              <div className="min-w-[150px] flex justify-end">
-                                {student['Student Photo'] && (
-                                  <img
-                                    src={String(student['Student Photo'])}
-                                    alt={student['Student Name']}
-                                    className="w-20 h-24 object-cover rounded border-2 border-[#1D4ED8]/40"
-                                  />
-                                )}
-                              </div>
+                              <SingleCourseCertificateCard
+                                ref={(el) => {
+                                  multiCertRefs.current[idx] = el;
+                                }}
+                                student={student}
+                                entry={entry}
+                                showPhoto={true}
+                                showParents={true}
+                              />
                             </div>
-
-                            <div className="relative z-10 text-center my-4 space-y-4">
-                              <div className="inline-block border-y-2 border-[#D97706] px-8 py-1.5">
-                                <p className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
-                                  Certificate of Completion
-                                </p>
-                              </div>
-                              <p className="text-sm text-slate-600 italic">This is to proudly certify that</p>
-                              <p className="font-display text-3xl sm:text-4xl font-bold text-[#1D4ED8] border-b border-dashed border-slate-400 inline-block px-8 pb-1">
-                                {student['Student Name']}
-                              </p>
-                              <p className="max-w-2xl mx-auto text-sm leading-relaxed text-slate-700">
-                                {student["Father's Name"] ? (
-                                  <>
-                                    {String(student.Gender || '').toLowerCase() === 'female' ? 'daughter of ' : 'son of '}
-                                    <strong>{student["Father's Name"]}</strong>
-                                    {student["Mother's Name"] ? <> and <strong>{student["Mother's Name"]}</strong></> : null},{' '}
-                                  </>
-                                ) : null}
-                                has successfully completed the training course in{' '}
-                                <strong>{student['Course Category'] || 'Computer Application'}</strong>
-                                {student['Course Starting Date'] ? (
-                                  <>
-                                    {' '}from <strong>{formatReadableDate(student['Course Starting Date'])}</strong>
-                                    {student['Course Ending Date'] ? <> to <strong>{formatReadableDate(student['Course Ending Date'])}</strong></> : null}
-                                  </>
-                                ) : null}{' '}
-                                and achieved{' '}
-                                <strong className="text-emerald-700">
-                                  {effectiveCertGrade ? `Grade "${effectiveCertGrade}"` : 'Satisfactory Performance'}
-                                </strong>.
-                              </p>
-                            </div>
-
-                            <div className="relative z-10 grid grid-cols-3 gap-8 items-end pt-4">
-                              <div className="flex flex-col items-center text-center">
-                                <div className="h-16" />
-                                <div className="w-full border-t border-slate-400 pt-1.5 text-xs text-slate-600">
-                                  Course Instructor
-                                </div>
-                              </div>
-                              <div className="flex flex-col items-center text-center pb-1">
-                                <div className="w-16 h-16 rounded-full border-2 border-[#D97706] bg-amber-50 flex flex-col items-center justify-center text-[#B45309]">
-                                  <Award className="w-6 h-6" />
-                                  <span className="text-[8px] font-bold uppercase">Official</span>
-                                </div>
-                                <p className="mt-1.5 text-[11px] font-mono text-slate-600">
-                                  Issued: {formatReadableDate(effectiveCertIssueDate)}
-                                </p>
-                              </div>
-                              <AuthorizedSignatureBlock label="Authorized Signature · Computer Training Land" />
-                            </div>
-                            <ReceiptFooterAddress showCopyright={false} />
-                          </div>
+                          ))}
                         </div>
-                      </article>
+                      ) : (
+                        activeSingleCertEntry && (
+                          <SingleCourseCertificateCard
+                            ref={certRef}
+                            student={student}
+                            entry={activeSingleCertEntry}
+                            showPhoto={true}
+                            showParents={true}
+                          />
+                        )
+                      )}
                     </div>
                   ) : (
                     <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 sm:p-10 text-center space-y-4 max-w-lg mx-auto">

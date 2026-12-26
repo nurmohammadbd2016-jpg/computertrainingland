@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -44,9 +44,15 @@ import { BRAND_LOGO_URL, compressImageToDataUrl } from '../utils/image';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   AuthorizedSignatureBlock,
+  clearReceiptCustomNoteForKey,
   ExportPdfButton,
+  getReceiptCustomNote,
+  getReceiptCustomNoteForKey,
+  hasIndividualReceiptNote,
+  ReceiptCustomNote,
   ReceiptFooterAddress,
   ReceiptWatermark,
+  saveReceiptCustomNoteForKey,
 } from './ReceiptChrome';
 import { TeacherCalendarView } from './TeacherCalendarView';
 import { TeacherIdCardPanel } from './TeacherIdCardPanel';
@@ -93,6 +99,8 @@ export function TeachersView({
   const [busyLockRow, setBusyLockRow] = useState<number | null>(null);
   const [lockError, setLockError] = useState('');
   const [search, setSearch] = useState('');
+  const [customReceiptNote, setCustomReceiptNote] = useState('');
+  const [hasCustomOverride, setHasCustomOverride] = useState(false);
 
   const isTeacherLocked = (tr: TeacherRecord) => {
     const s = String(tr['Portal Locked'] || '').trim().toLowerCase();
@@ -231,6 +239,15 @@ export function TeachersView({
     }
     return sortedPayroll[0];
   }, [sortedPayroll, selectedSlipKey]);
+
+  const activeTeacherReceiptKey = activeSlip
+    ? `teacher:${activeSlip.rowIndex}`
+    : '';
+
+  useEffect(() => {
+    setCustomReceiptNote(getReceiptCustomNoteForKey(activeTeacherReceiptKey));
+    setHasCustomOverride(hasIndividualReceiptNote(activeTeacherReceiptKey));
+  }, [activeTeacherReceiptKey]);
 
   const activeSlipTeacher = useMemo(() => {
     if (!activeSlip) return null;
@@ -948,6 +965,58 @@ export function TeachersView({
             </div>
           </div>
 
+          {activeSlip && (
+            <div className="no-print max-w-3xl mx-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <label
+                htmlFor="teacher-receipt-custom-note"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0"
+              >
+                Note for {activeSlip['Teacher Name']}&apos;s Slip:
+              </label>
+              <input
+                id="teacher-receipt-custom-note"
+                type="text"
+                value={customReceiptNote}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomReceiptNote(val);
+                  saveReceiptCustomNoteForKey(activeTeacherReceiptKey, val);
+                  setHasCustomOverride(true);
+                }}
+                placeholder="Write a custom note for this salary slip…"
+                className={`${inputClass} py-1.5 text-xs flex-1`}
+              />
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                {customReceiptNote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomReceiptNote('');
+                      saveReceiptCustomNoteForKey(activeTeacherReceiptKey, '');
+                      setHasCustomOverride(true);
+                    }}
+                    className="text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+                {hasCustomOverride && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearReceiptCustomNoteForKey(activeTeacherReceiptKey);
+                      setCustomReceiptNote(getReceiptCustomNote());
+                      setHasCustomOverride(false);
+                    }}
+                    className="text-[11px] font-medium text-blue-600 hover:underline"
+                  >
+                    Use Default
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {!activeSlip ? (
             <EmptyState
               title="No salary payments yet"
@@ -1130,6 +1199,7 @@ export function TeachersView({
                 <AuthorizedSignatureBlock label="Authorized Signature · Computer Training Land" />
               </div>
 
+              <ReceiptCustomNote text={customReceiptNote} receiptKey={activeTeacherReceiptKey} />
               <ReceiptFooterAddress />
             </article>
           )}

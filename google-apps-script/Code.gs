@@ -39,7 +39,7 @@ const SESSION_TTL_SECONDS = 21600; // 6 hours
 const DATA_CACHE_TTL_SECONDS = 300; // 5 minutes (invalidated instantly on any write)
 const CACHE_CHUNK_SIZE = 85000; // safely below CacheService 100KB per-key limit
 const CACHE_MAX_CHUNKS = 8; // up to ~680KB cached payload
-const API_VERSION = '2026-12-25-ctl-v8';
+const API_VERSION = '2026-12-26-ctl-v11';
 
 // Per-execution in-memory caches (avoid repeated RPC calls inside one request)
 let _execSpreadsheet = null;
@@ -121,6 +121,7 @@ const SCHEMAS = {
     'Certificate No',
     'Certificate Issue Date',
     'Certificate Grade',
+    'Certificate Courses JSON',
     'Portal Locked',
     'Certificate Locked',
     'Receipt Locked',
@@ -523,6 +524,8 @@ const STUDENT_HEADER_ALIASES = {
   'issue date': 'Certificate Issue Date',
   'certificate grade': 'Certificate Grade',
   'grade': 'Certificate Grade',
+  'certificate courses json': 'Certificate Courses JSON',
+  'certificate courses': 'Certificate Courses JSON',
 };
 
 const GOVTREG_HEADER_ALIASES = {
@@ -1213,6 +1216,14 @@ function doPost(e) {
       });
     }
 
+    if (action === 'getLandingConfig') {
+      return jsonResponse_(handleGetLandingConfig_());
+    }
+
+    if (action === 'verifyCertificate') {
+      return jsonResponse_(handleVerifyCertificate_(body.certNo, body.studentId));
+    }
+
     if (action === 'login') {
       return jsonResponse_(handleLogin_(body.username, body.password));
     }
@@ -1437,6 +1448,8 @@ function doPost(e) {
         return jsonResponse_(handleSendAdminMessage_(session, body));
       case 'setGroupChatSettings':
         return jsonResponse_(handleSetGroupChatSettings_(body));
+      case 'saveLandingConfig':
+        return jsonResponse_(handleSaveLandingConfig_(body.config));
       default:
         return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });
     }
@@ -2263,6 +2276,7 @@ function handleGetStudentPortalData_(session) {
     safeStudent['Certificate No'] = '';
     safeStudent['Certificate Issue Date'] = '';
     safeStudent['Certificate Grade'] = '';
+    safeStudent['Certificate Courses JSON'] = '';
   }
 
   const groupChatEnabled = getGroupChatEnabled_();
@@ -3739,4 +3753,206 @@ function handleDeleteSetting_(column, rowIndex, deletePassword) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ============================================================================
+ * Public Landing Page Configuration (stored chunked in ScriptProperties)
+ * ============================================================================ */
+const LANDING_CFG_PREFIX = 'CTL_LANDING_CFG_';
+const LANDING_CFG_COUNT_KEY = 'CTL_LANDING_CFG_COUNT';
+const LANDING_CFG_CHUNK_SIZE = 7500;
+const LANDING_CFG_MAX_CHUNKS = 40; // ~300 KB total safety ceiling
+
+function handleGetLandingConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  const count = Number(props.getProperty(LANDING_CFG_COUNT_KEY) || '0');
+  if (!count || count < 1) {
+    return { ok: true, config: null };
+  }
+  let joined = '';
+  for (let i = 0; i < count; i++) {
+    const part = props.getProperty(LANDING_CFG_PREFIX + i);
+    if (part === null || part === undefined) {
+      return { ok: true, config: null };
+    }
+    joined += part;
+  }
+  try {
+    return { ok: true, config: JSON.parse(joined) };
+  } catch (err) {
+    return { ok: true, config: null };
+  }
+}
+
+function handleSaveLandingConfig_(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    return { ok: false, error: 'Valid landing page config object is required.' };
+  }
+  const cleanConfig = Object.assign({}, config, {
+    updatedAt: new Date().toISOString(),
+  });
+  const json = JSON.stringify(cleanConfig);
+  const chunks = [];
+  for (let pos = 0; pos < json.length; pos += LANDING_CFG_CHUNK_SIZE) {
+    chunks.push(json.slice(pos, pos + LANDING_CFG_CHUNK_SIZE));
+  }
+  if (chunks.length > LANDING_CFG_MAX_CHUNKS) {
+    return {
+      ok: false,
+      error: 'Landing page settings are too large. Use image URLs or smaller compressed photos.',
+    };
+  }
+  const props = PropertiesService.getScriptProperties();
+  const prevCount = Number(props.getProperty(LANDING_CFG_COUNT_KEY) || '0');
+  const payload = {};
+  for (let i = 0; i < chunks.length; i++) {
+    payload[LANDING_CFG_PREFIX + i] = chunks[i];
+  }
+  payload[LANDING_CFG_COUNT_KEY] = String(chunks.length);
+  props.setProperties(payload, false);
+  for (let j = chunks.length; j < prevCount; j++) {
+    props.deleteProperty(LANDING_CFG_PREFIX + j);
+  }
+  return { ok: true, updatedAt: cleanConfig.updatedAt, config: cleanConfig };
+}
+
+function handleVerifyCertificate_(rawCertNo, rawStudentId) {
+  const certQuery = String(rawCertNo || '').replace(/\s+/g, ' ').trim();
+  const idQuery = String(rawStudentId || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!certQuery) {
+    return { ok: false, error: 'Please enter a Certificate Number.' };
+  }
+
+  // Soft rate limit against bulk scraping
+  const cache = CacheService.getScriptCache();
+  const rateKey = 'ctl:cert_verify_rl';
+  const count = Number(cache.get(rateKey) || '0');
+  if (count >= 40) {
+    return {
+      ok: false,
+      code: 'RATE_LIMITED',
+      error: 'Too many verification requests. Please wait a minute and try again.',
+    };
+  }
+  cache.put(rateKey, String(count + 1), 60);
+
+  // Respect Admin visibility controls stored in Landing Page config
+  const cfgRes = handleGetLandingConfig_();
+  const cfg = (cfgRes && cfgRes.config) || {};
+  const enabled = cfg.certVerifyEnabled !== false;
+  if (!enabled) {
+    return {
+      ok: true,
+      found: false,
+      disabled: true,
+      message: 'Online certificate verification is currently turned off by Admin.',
+    };
+  }
+  const showGrade = cfg.certVerifyShowGrade !== false;
+  const showDates = cfg.certVerifyShowDates !== false;
+  const showPhoto = cfg.certVerifyShowPhoto !== false;
+
+  const targetCert = certQuery.toLowerCase();
+  const ss = getSpreadsheet_();
+  const tz = getTimezone_();
+  const snap = getCachedSnapshot_(ss, tz, false);
+  const students = snap.students || [];
+
+  let matchedResult = null;
+  let matchedLocked = false;
+
+  for (let i = 0; i < students.length; i++) {
+    const stu = students[i];
+    const stuId = String(stu['Student ID'] || '').trim();
+    if (idQuery && stuId.toLowerCase() !== idQuery) {
+      continue;
+    }
+
+    const isLocked = !isNoFlag_(stu['Certificate Locked']);
+    let hit = null;
+
+    // 1. Check multi-course Certificate Courses JSON first
+    const rawJson = String(stu['Certificate Courses JSON'] || '').trim();
+    if (rawJson) {
+      try {
+        const list = JSON.parse(rawJson);
+        if (Array.isArray(list)) {
+          for (let j = 0; j < list.length; j++) {
+            const entry = list[j] || {};
+            const entryCert = String(entry.certNo || entry.certificateNo || '').trim().toLowerCase();
+            if (entryCert && entryCert === targetCert) {
+              hit = {
+                course: String(entry.course || stu['Course Category'] || '').trim(),
+                certNo: String(entry.certNo || entry.certificateNo || '').trim(),
+                issueDate: String(entry.issueDate || stu['Certificate Issue Date'] || '').trim(),
+                grade: String(entry.grade || stu['Certificate Grade'] || '').trim(),
+                startDate: String(entry.startDate || stu['Course Starting Date'] || '').trim(),
+                endDate: String(entry.endDate || stu['Course Ending Date'] || '').trim(),
+              };
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        // ignore malformed JSON
+      }
+    }
+
+    // 2. Fallback to legacy single Certificate No column
+    if (!hit) {
+      const legacyCert = String(stu['Certificate No'] || '').trim().toLowerCase();
+      if (legacyCert && legacyCert === targetCert) {
+        hit = {
+          course: String(stu['Course Category'] || '').trim(),
+          certNo: String(stu['Certificate No'] || '').trim(),
+          issueDate: String(stu['Certificate Issue Date'] || '').trim(),
+          grade: String(stu['Certificate Grade'] || '').trim(),
+          startDate: String(stu['Course Starting Date'] || '').trim(),
+          endDate: String(stu['Course Ending Date'] || '').trim(),
+        };
+      }
+    }
+
+    if (hit) {
+      if (isLocked) {
+        matchedLocked = true;
+        break;
+      }
+      matchedResult = {
+        status: 'Verified',
+        studentName: String(stu['Student Name'] || '').trim(),
+        studentId: stuId,
+        course: hit.course || 'Computer Training Course',
+        certNo: hit.certNo,
+        issueDate: showDates ? hit.issueDate : '',
+        startDate: showDates ? hit.startDate : '',
+        endDate: showDates ? hit.endDate : '',
+        grade: showGrade ? hit.grade : '',
+        photo: showPhoto ? String(stu['Student Photo'] || '').trim() : '',
+        verifiedAt: new Date().toISOString(),
+      };
+      break;
+    }
+  }
+
+  if (matchedLocked) {
+    return {
+      ok: true,
+      found: false,
+      locked: true,
+      message: 'This certificate is not yet published or is currently locked by Admin.',
+    };
+  }
+  if (!matchedResult) {
+    return {
+      ok: true,
+      found: false,
+      message: 'No published certificate matched that Certificate Number.',
+    };
+  }
+  return {
+    ok: true,
+    found: true,
+    certificate: matchedResult,
+  };
 }

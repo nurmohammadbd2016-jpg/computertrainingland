@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -26,9 +26,15 @@ import { BRAND_LOGO_URL } from '../utils/image';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   AuthorizedSignatureBlock,
+  clearReceiptCustomNoteForKey,
   ExportPdfButton,
+  getReceiptCustomNote,
+  getReceiptCustomNoteForKey,
+  hasIndividualReceiptNote,
+  ReceiptCustomNote,
   ReceiptFooterAddress,
   ReceiptWatermark,
+  saveReceiptCustomNoteForKey,
 } from './ReceiptChrome';
 import { EmptyState, Field, inputClass } from './ui';
 
@@ -100,6 +106,8 @@ export function VendorsView({
 
   // Receipt preview
   const [selectedReceiptRow, setSelectedReceiptRow] = useState('');
+  const [customReceiptNote, setCustomReceiptNote] = useState('');
+  const [hasCustomOverride, setHasCustomOverride] = useState(false);
   const vendorReceiptRef = useRef<HTMLElement>(null);
 
   const q = search.trim().toLowerCase();
@@ -185,6 +193,15 @@ export function VendorsView({
     }
     return sortedBills[0];
   }, [sortedBills, selectedReceiptRow]);
+
+  const activeVendorReceiptKey = activeReceiptBill
+    ? `vendor:${activeReceiptBill['Bill No'] || activeReceiptBill.rowIndex}`
+    : '';
+
+  useEffect(() => {
+    setCustomReceiptNote(getReceiptCustomNoteForKey(activeVendorReceiptKey));
+    setHasCustomOverride(hasIndividualReceiptNote(activeVendorReceiptKey));
+  }, [activeVendorReceiptKey]);
 
   const activeReceiptVendor = useMemo(() => {
     if (!activeReceiptBill) return null;
@@ -932,6 +949,58 @@ export function VendorsView({
             </div>
           </div>
 
+          {activeReceiptBill && (
+            <div className="no-print max-w-3xl mx-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <label
+                htmlFor="vendor-receipt-custom-note"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0"
+              >
+                Note for Bill {activeReceiptBill['Bill No'] || `#${activeReceiptBill.rowIndex}`}:
+              </label>
+              <input
+                id="vendor-receipt-custom-note"
+                type="text"
+                value={customReceiptNote}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomReceiptNote(val);
+                  saveReceiptCustomNoteForKey(activeVendorReceiptKey, val);
+                  setHasCustomOverride(true);
+                }}
+                placeholder="Write a custom note for this vendor receipt…"
+                className={`${inputClass} py-1.5 text-xs flex-1`}
+              />
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                {customReceiptNote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomReceiptNote('');
+                      saveReceiptCustomNoteForKey(activeVendorReceiptKey, '');
+                      setHasCustomOverride(true);
+                    }}
+                    className="text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+                {hasCustomOverride && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearReceiptCustomNoteForKey(activeVendorReceiptKey);
+                      setCustomReceiptNote(getReceiptCustomNote());
+                      setHasCustomOverride(false);
+                    }}
+                    className="text-[11px] font-medium text-blue-600 hover:underline"
+                  >
+                    Use Default
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {!activeReceiptBill ? (
             <EmptyState
               title="No vendor bills yet"
@@ -1071,6 +1140,7 @@ export function VendorsView({
                 <AuthorizedSignatureBlock label="Authorized Signature · Computer Training Land" />
               </div>
 
+              <ReceiptCustomNote text={customReceiptNote} receiptKey={activeVendorReceiptKey} />
               <ReceiptFooterAddress />
             </article>
           )}

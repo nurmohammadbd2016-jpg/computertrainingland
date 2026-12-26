@@ -35,6 +35,7 @@ export function LoginView({
   onOpenConnection,
   onOpenSetupGuide,
   onLoginSuccess,
+  onBackHome,
 }: {
   webAppUrl: string;
   darkMode: boolean;
@@ -42,6 +43,7 @@ export function LoginView({
   onOpenConnection: () => void;
   onOpenSetupGuide: () => void;
   onLoginSuccess: (username: string, token: string, role: UserRole) => void;
+  onBackHome?: () => void;
 }) {
   const { t } = useLanguage();
   const [loginMode, setLoginMode] = useState<'staff' | 'teacher' | 'student'>('staff');
@@ -186,6 +188,16 @@ export function LoginView({
       {/* Subtle Top Controls */}
       <div className="w-full max-w-[1060px] flex items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2 text-white/90 text-xs font-medium">
+          {onBackHome && (
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Home
+            </button>
+          )}
           <PWAInstallButton variant="login" />
         </div>
         <div className="flex items-center gap-2">
@@ -256,7 +268,7 @@ export function LoginView({
               <button
                 type="button"
                 onClick={onOpenSetupGuide}
-                className="inline-flex items-center gap-1 hover:text-[#6C4DE6] dark:hover:text-violet-300 transition-colors whitespace-nowrap"
+                className="hidden items-center gap-1 hover:text-[#6C4DE6] dark:hover:text-violet-300 transition-colors whitespace-nowrap"
               >
                 <FileCode2 className="w-3.5 h-3.5" />
                 {t('login.setupGuide')}
@@ -540,7 +552,7 @@ export function LoginView({
                 <button
                   type="button"
                   onClick={onOpenConnection}
-                  className="text-white/90 hover:text-white underline-offset-2 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                  className="hidden text-white/90 hover:text-white underline-offset-2 hover:underline items-center gap-1 whitespace-nowrap"
                 >
                   <Link2 className="w-3 h-3" />
                   {t('webAppUrl')}

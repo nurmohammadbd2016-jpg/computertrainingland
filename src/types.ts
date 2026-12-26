@@ -42,6 +42,7 @@ export type NavSection =
   | 'courses'
   | 'attendance'
   | 'portal'
+  | 'homepage'
   | 'reports'
   | 'setup';
 
@@ -122,6 +123,7 @@ export interface StudentRecord {
   'Certificate No'?: string;
   'Certificate Issue Date'?: string;
   'Certificate Grade'?: string;
+  'Certificate Courses JSON'?: string;
   'Portal Locked'?: string;
   'Certificate Locked'?: string;
   'Receipt Locked'?: string;
@@ -133,6 +135,15 @@ export interface StudentRecord {
   'Certificate Receiver'?: string;
   'Certificate Handover Note'?: string;
   'Group Chat Locked'?: string;
+}
+
+export interface CertificateCourseEntry {
+  course: string;
+  certNo: string;
+  issueDate: string;
+  grade: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface InvoiceRecord {

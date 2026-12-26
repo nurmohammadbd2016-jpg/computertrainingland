@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Computer Training Land — Copy Full Code.gs (v11)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 16px 20px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .meta {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    button, a.btn {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #copyBtn {
+      background: #2563eb;
+      color: #fff;
+    }
+    #copyBtn:hover { background: #1d4ed8; }
+    #copyBtn.copied { background: #059669; }
+    #downloadBtn {
+      background: #10b981;
+      color: #fff;
+    }
+    #downloadBtn:hover { background: #059669; }
+    #selectBtn {
+      background: #334155;
+      color: #e2e8f0;
+    }
+    #selectBtn:hover { background: #475569; }
+    main {
+      flex: 1;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .steps {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      line-height: 1.5;
+    }
+    textarea {
+      flex: 1;
+      width: 100%;
+      min-height: 70vh;
+      background: #020617;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+    .status {
+      font-size: 12px;
+      color: #34d399;
+      font-weight: 600;
+    }
+    .error { color: #f87171; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Computer Training Land — Google Apps Script (<code>Code.gs</code>)</h1>
+      <p class="meta" id="metaText">Loading latest Code.gs…</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="copyBtn" disabled>Copy Full Code.gs</button>
+      <button type="button" id="selectBtn" disabled>Select All</button>
+      <a class="btn" id="downloadBtn" href="/Code.gs" download="Code.gs">Download Code.gs</a>
+    </div>
+  </header>
+  <main>
+    <div class="steps">
+      <strong>Deploy steps:</strong> 1) Click <strong>Copy Full Code.gs</strong>. 2) Open your Google Sheet → <strong>Extensions → Apps Script</strong>. 3) Select all old code in <code>Code.gs</code>, paste, and press <strong>Ctrl+S</strong>. 4) Optionally run <strong>setupSheets</strong> once. 5) Click <strong>Deploy → Manage deployments → Edit → New version → Deploy</strong>.
+      <span id="statusText" class="status"></span>
+    </div>
+    <textarea id="codeBox" readonly spellcheck="false" aria-label="Full Code.gs source code">Loading /Code.gs…</textarea>
+  </main>
+  <script>
+    (async function () {
+      const box = document.getElementById('codeBox');
+      const meta = document.getElementById('metaText');
+      const copyBtn = document.getElementById('copyBtn');
+      const selectBtn = document.getElementById('selectBtn');
+      const status = document.getElementById('statusText');
+
+      try {
+        const res = await fetch('/Code.gs', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        box.value = text;
+        const lines = text.split('\n').length;
+        const match = text.match(/API_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        const ver = match ? match[1] : 'unknown';
+        meta.textContent = 'API Version: ' + ver + ' · ' + lines.toLocaleString() + ' lines · ' + Math.round(text.length / 1024) + ' KB';
+        copyBtn.disabled = false;
+        selectBtn.disabled = false;
+      } catch (err) {
+        box.value = 'Could not load /Code.gs automatically. Please open /Code.gs directly or download from /computer-training-land-final.zip.';
+        meta.textContent = 'Failed to load /Code.gs';
+        status.textContent = ' ' + (err && err.message ? err.message : '');
+        status.className = 'status error';
+      }
+
+      copyBtn.addEventListener('click', async function () {
+        const text = box.value;
+        if (!text) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            box.focus();
+            box.select();
+            document.execCommand('copy');
+          }
+          copyBtn.textContent = 'Copied All Lines!';
+          copyBtn.classList.add('copied');
+          status.className = 'status';
+          status.textContent = '  ✓ Copied entire Code.gs to clipboard.';
+          setTimeout(function () {
+            copyBtn.textContent = 'Copy Full Code.gs';
+            copyBtn.classList.remove('copied');
+          }, 2500);
+        } catch (err) {
+          box.focus();
+          box.select();
+          status.className = 'status error';
+          status.textContent = '  Press Ctrl+C to copy the selected text.';
+        }
+      });
+
+      selectBtn.addEventListener('click', function () {
+        box.focus();
+        box.select();
+        status.className = 'status';
+        status.textContent = '  Selected all — press Ctrl+C to copy.';
+      });
+    })();
+  </script>
+</body>
+</html>

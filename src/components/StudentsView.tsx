@@ -21,7 +21,7 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
 } from 'lucide-react';
-import type { CourseItem, StudentRecord } from '../types';
+import type { CourseItem, InvoiceRecord, StudentRecord } from '../types';
 import {
   addMinutesToHHMM,
   csvEscape,
@@ -72,6 +72,7 @@ const EMPTY_STUDENT = {
   'Certificate No': '',
   'Certificate Issue Date': '',
   'Certificate Grade': '',
+  'Certificate Courses JSON': '',
   'Certificate Taken': 'No',
   'Certificate Taken Date': '',
   'Certificate Receiver': '',
@@ -102,6 +103,7 @@ export interface StudentPrefillSlot {
 export function StudentsView({
   students,
   courses,
+  invoices = [],
   sheetCourseColors,
   prefillSlot,
   readOnly = false,
@@ -114,6 +116,7 @@ export function StudentsView({
 }: {
   students: StudentRecord[];
   courses: CourseItem[];
+  invoices?: InvoiceRecord[];
   sheetCourseColors?: Record<string, string>;
   prefillSlot?: StudentPrefillSlot | null;
   readOnly?: boolean;
@@ -368,6 +371,7 @@ export function StudentsView({
       'Certificate No': String(s['Certificate No'] || ''),
       'Certificate Issue Date': normalizeDateISO(s['Certificate Issue Date']),
       'Certificate Grade': String(s['Certificate Grade'] || ''),
+      'Certificate Courses JSON': String(s['Certificate Courses JSON'] || ''),
       'Certificate Taken': isFlagYes(s['Certificate Taken']) ? 'Yes' : 'No',
       'Certificate Taken Date': normalizeDateISO(s['Certificate Taken Date']),
       'Certificate Receiver': String(s['Certificate Receiver'] || ''),
@@ -616,6 +620,8 @@ export function StudentsView({
       ) : viewTab === 'certificates' ? (
         <CertificatePanel
           students={students}
+          courses={courses}
+          invoices={invoices}
           initialStudentRow={certStudentRow}
           readOnly={readOnly}
           onSaveStudent={onSaveStudent}

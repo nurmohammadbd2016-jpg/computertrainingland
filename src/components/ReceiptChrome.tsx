@@ -58,6 +58,106 @@ export function AuthorizedSignatureBlock({
   );
 }
 
+export const DEFAULT_RECEIPT_CUSTOM_NOTE =
+  'Note: Fees once paid are non-refundable. Please keep this receipt for future reference.';
+
+const RECEIPT_CUSTOM_NOTE_KEY = 'ctl_receipt_custom_note';
+const RECEIPT_CUSTOM_NOTES_MAP_KEY = 'ctl_receipt_custom_notes_by_id';
+
+export function getReceiptCustomNote(): string {
+  try {
+    const saved = localStorage.getItem(RECEIPT_CUSTOM_NOTE_KEY);
+    return saved !== null ? saved : DEFAULT_RECEIPT_CUSTOM_NOTE;
+  } catch {
+    return DEFAULT_RECEIPT_CUSTOM_NOTE;
+  }
+}
+
+export function saveReceiptCustomNote(note: string): void {
+  try {
+    localStorage.setItem(RECEIPT_CUSTOM_NOTE_KEY, note);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function readReceiptNotesMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(RECEIPT_CUSTOM_NOTES_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeReceiptNotesMap(map: Record<string, string>): void {
+  try {
+    localStorage.setItem(RECEIPT_CUSTOM_NOTES_MAP_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function hasIndividualReceiptNote(receiptKey?: string): boolean {
+  if (!receiptKey) return false;
+  const map = readReceiptNotesMap();
+  return Object.prototype.hasOwnProperty.call(map, receiptKey);
+}
+
+export function getReceiptCustomNoteForKey(receiptKey?: string): string {
+  if (receiptKey) {
+    const map = readReceiptNotesMap();
+    if (Object.prototype.hasOwnProperty.call(map, receiptKey)) {
+      return String(map[receiptKey] ?? '');
+    }
+  }
+  return getReceiptCustomNote();
+}
+
+export function saveReceiptCustomNoteForKey(receiptKey: string, note: string): void {
+  if (!receiptKey) {
+    saveReceiptCustomNote(note);
+    return;
+  }
+  const map = readReceiptNotesMap();
+  map[receiptKey] = note;
+  writeReceiptNotesMap(map);
+}
+
+export function clearReceiptCustomNoteForKey(receiptKey: string): void {
+  if (!receiptKey) return;
+  const map = readReceiptNotesMap();
+  if (Object.prototype.hasOwnProperty.call(map, receiptKey)) {
+    delete map[receiptKey];
+    writeReceiptNotesMap(map);
+  }
+}
+
+export function ReceiptCustomNote({
+  text,
+  receiptKey,
+}: {
+  text?: string;
+  receiptKey?: string;
+}) {
+  const noteText = (
+    text !== undefined ? text : getReceiptCustomNoteForKey(receiptKey)
+  ).trim();
+  if (!noteText) return null;
+  return (
+    <div className="relative z-10 mt-3 grid grid-cols-1 sm:grid-cols-2 gap-10">
+      <p className="text-left text-[11px] leading-relaxed text-slate-600 whitespace-pre-wrap">
+        {noteText}
+      </p>
+      <div className="hidden sm:block" />
+    </div>
+  );
+}
+
 export function ReceiptFooterAddress({
   showCopyright = true,
 }: {
