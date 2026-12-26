@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HisabDesk — Income, Expense &amp; Student Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'DM Sans', system-ui, sans-serif; }
+    h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .hidden-el { display: none !important; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <!-- Connection Modal -->
+  <div id="connModal" class="hidden-el fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 no-print">
+    <div class="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-xl p-6">
+      <h2 class="text-base font-semibold">Connect Google Apps Script</h2>
+      <p class="mt-1 text-sm text-slate-500">Enter your deployed Web App URL (ends in <span class="mono text-xs">/exec</span>). Saved once in this browser.</p>
+      <form id="connForm" class="mt-4 space-y-4">
+        <div>
+          <label for="gasUrlInput" class="block text-xs font-medium text-slate-600 mb-1.5">Google Apps Script Web App URL</label>
+          <input id="gasUrlInput" type="url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs mono focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600" />
+        </div>
+        <p id="connError" class="hidden-el text-xs text-red-600"></p>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="connCancelBtn" class="hidden-el px-4 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium rounded-lg bg-teal-700 hover:bg-teal-800 text-white">Save &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Login Page -->
+  <div id="loginView" class="min-h-screen flex flex-col lg:flex-row">
+    <aside class="lg:w-5/12 bg-slate-900 text-slate-100 p-8 lg:p-14 flex flex-col justify-between">
+      <div class="text-lg font-bold tracking-tight text-white">HisabDesk</div>
+      <div class="my-12 lg:my-0 max-w-md">
+        <p class="text-xs font-medium text-teal-400">Google Sheets Ledger &amp; Training Tracker</p>
+        <h1 class="mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-tight">Clear accounts for income, fees, and active courses.</h1>
+        <p class="mt-4 text-sm text-slate-400 leading-relaxed">Direct Google Sheet sync in Bangladeshi Taka (৳) with multi-entry invoices, invoice-linked student fee collections, 11 live reports, and a running course calendar timeline.</p>
+      </div>
+      <div class="text-xs text-slate-400">Sheet ID: <span class="mono text-slate-300 break-all">1IE3acwCahjoeqZ-CixSVgrgJwLYU2NNSa8_Y6Vbd3sU</span></div>
+    </aside>
+    <main class="flex-1 flex items-center justify-center p-6 sm:p-12">
+      <div class="w-full max-w-md bg-white border border-slate-200 rounded-xl p-8">
+        <h2 class="text-2xl font-semibold">Sign in to dashboard</h2>
+        <p class="mt-1 text-sm text-slate-500">Matched against the <span class="mono text-xs">Login</span> tab of your Google Sheet.</p>
+        <form id="loginForm" class="mt-6 space-y-4">
+          <div>
+            <label for="loginUsername" class="block text-xs font-medium text-slate-600 mb-1.5">Username</label>
+            <input id="loginUsername" type="text" required autocomplete="username" placeholder="Enter username" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600" />
+          </div>
+          <div>
+            <label for="loginPassword" class="block text-xs font-medium text-slate-600 mb-1.5">Password</label>
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter password" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600" />
+          </div>
+          <p id="loginError" class="hidden-el text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+          <button type="submit" class="w-full py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">Sign in</button>
+        </form>
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span id="savedUrlStatus">No URL connected</span>
+          <button type="button" id="openConnFromLogin" class="font-medium text-teal-700 hover:underline">Update URL</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Authenticated App -->
+  <div id="appView" class="hidden-el min-h-screen flex flex-col lg:flex-row">
+    <aside class="lg:w-60 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col no-print">
+      <div class="h-14 px-5 flex items-center justify-between border-b border-slate-100">
+        <span class="text-lg font-bold tracking-tight">HisabDesk</span>
+        <button id="logoutBtn" class="text-xs font-medium text-red-600 lg:hidden">Sign out</button>
+      </div>
+      <nav class="flex lg:flex-col gap-1 p-2.5 overflow-x-auto text-xs sm:text-sm font-medium">
+        <button data-view="dashboard" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap bg-teal-50 text-teal-800">Dashboard</button>
+        <button data-view="transactions" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap text-slate-600 hover:bg-slate-100">Transactions</button>
+        <button data-view="fees" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap text-slate-600 hover:bg-slate-100">Invoices &amp; Fees</button>
+        <button data-view="calendar" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap text-slate-600 hover:bg-slate-100">Course Calendar</button>
+        <button data-view="students" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap text-slate-600 hover:bg-slate-100">Students</button>
+        <button data-view="courses" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap text-slate-600 hover:bg-slate-100">Courses &amp; Prices</button>
+        <button data-view="reports" class="nav-btn text-left px-3 py-2 rounded-lg whitespace-nowrap text-slate-600 hover:bg-slate-100">Reports (11)</button>
+      </nav>
+      <div class="hidden lg:block mt-auto p-3 border-t border-slate-100 space-y-2 text-xs">
+        <button id="changeUrlBtn" class="w-full text-left px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Change Web App URL</button>
+        <div class="flex items-center justify-between px-3 py-1.5">
+          <span id="signedInUser" class="font-medium text-slate-900 truncate"></span>
+          <button id="logoutBtnDesktop" class="text-red-600 hover:underline">Sign out</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="h-14 px-5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 no-print">
+        <h1 id="pageTitle" class="text-base font-semibold">Dashboard</h1>
+        <div class="flex items-center gap-2">
+          <button id="syncBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Sync</button>
+          <button id="newEntryBtn" class="px-3.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium">+ Add Entry</button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-5 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <!-- Dashboard -->
+        <section id="view-dashboard" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-xl bg-white border border-slate-200 overflow-hidden">
+            <div class="p-5"><p class="text-xs text-slate-500">Total Income</p><p id="kpiIncome" class="mt-2 text-2xl font-semibold mono">৳ 0</p></div>
+            <div class="p-5"><p class="text-xs text-slate-500">Total Expense</p><p id="kpiExpense" class="mt-2 text-2xl font-semibold mono text-red-600">৳ 0</p></div>
+            <div class="p-5"><p class="text-xs text-slate-500">Net Balance</p><p id="kpiNet" class="mt-2 text-2xl font-semibold mono text-teal-700">৳ 0</p></div>
+            <div class="p-5"><p class="text-xs text-slate-500">Students / Due</p><p id="kpiStudents" class="mt-2 text-2xl font-semibold mono">0</p><p id="kpiDue" class="text-xs text-amber-700 mono mt-1">Due: ৳ 0</p></div>
+          </div>
+          <div class="rounded-xl bg-white border border-slate-200 p-6">
+            <h3 class="text-sm font-semibold mb-4">Month-wise Income vs Expense (BDT ৳)</h3>
+            <div class="h-72"><canvas id="monthlyChart"></canvas></div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="rounded-xl bg-white border border-slate-200 p-6">
+              <h3 class="text-sm font-semibold mb-4">Month-wise Student Admissions</h3>
+              <div class="h-64"><canvas id="studentChart"></canvas></div>
+            </div>
+            <div class="rounded-xl bg-white border border-slate-200 p-6">
+              <h3 class="text-sm font-semibold mb-4">Course Management (Enrolled Students)</h3>
+              <div class="h-64"><canvas id="courseChart"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Transactions -->
+        <section id="view-transactions" class="hidden-el space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <input id="txSearch" type="search" placeholder="Search category, ref, name, note..." class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs w-64" />
+            <select id="txFilter" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+              <option value="ALL">All Types</option>
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+              <option value="Receive Payment Students Fee Collection">Student Fee Collection</option>
+              <option value="Invoice">Invoice</option>
+            </select>
+          </div>
+          <div class="rounded-xl bg-white border border-slate-200 overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="border-b border-slate-200 bg-slate-50 text-slate-500"><th class="p-3">Date</th><th class="p-3">Type</th><th class="p-3">Category / Ref</th><th class="p-3">Party / Contact</th><th class="p-3 text-right">Amount</th><th class="p-3 text-right">Actions</th></tr></thead>
+              <tbody id="txTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Invoices & Fees -->
+        <section id="view-fees" class="hidden-el space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnNewMultiInvoice" class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium">+ New Multi-Item Invoice</button>
+            <button id="btnCollectFee" class="px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-medium">+ Receive Student Fee Collection</button>
+          </div>
+          <div id="invoiceGroupsContainer" class="space-y-4"></div>
+        </section>
+
+        <!-- Calendar -->
+        <section id="view-calendar" class="hidden-el space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <button id="calPrev" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs">&lt;</button>
+              <h3 id="calMonthLabel" class="text-base font-semibold"></h3>
+              <button id="calNext" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs">&gt;</button>
+            </div>
+            <p class="text-xs text-slate-500">Student Name · Course Name · Mobile Number</p>
+          </div>
+          <div class="rounded-xl bg-white border border-slate-200 overflow-x-auto">
+            <div id="calGrid" class="min-w-[820px] grid grid-cols-7"></div>
+          </div>
+        </section>
+
+        <!-- Students -->
+        <section id="view-students" class="hidden-el space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs text-slate-500">All 21 <span class="mono">Student Info</span> columns including schedule &amp; status (drives Course Calendar).</p>
+            <button id="btnAddStudent" class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium">+ Add Student</button>
+          </div>
+          <div class="rounded-xl bg-white border border-slate-200 overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="border-b border-slate-200 bg-slate-50 text-slate-500"><th class="p-3">ID</th><th class="p-3">Student Name</th><th class="p-3">Course</th><th class="p-3">Mobile</th><th class="p-3">Schedule</th><th class="p-3">Status</th><th class="p-3 text-right">Actions</th></tr></thead>
+              <tbody id="studentTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Courses & Settings -->
+        <section id="view-courses" class="hidden-el grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="rounded-xl bg-white border border-slate-200 p-5"><h3 class="text-sm font-semibold mb-3">Income Categories (A)</h3><ul id="listIncCat" class="divide-y divide-slate-100 text-xs"></ul></div>
+          <div class="rounded-xl bg-white border border-slate-200 p-5"><h3 class="text-sm font-semibold mb-3">Expense Categories (B)</h3><ul id="listExpCat" class="divide-y divide-slate-100 text-xs"></ul></div>
+          <div class="rounded-xl bg-white border border-slate-200 p-5"><h3 class="text-sm font-semibold mb-3">Courses &amp; Prices (C–E)</h3><ul id="listCourses" class="divide-y divide-slate-100 text-xs"></ul></div>
+        </section>
+
+        <!-- 11 Reports -->
+        <section id="view-reports" class="hidden-el space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+            <div class="flex flex-wrap gap-1.5" id="reportTabs"></div>
+            <button onclick="window.print()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium">Print</button>
+          </div>
+          <div id="reportContainer" class="rounded-xl bg-white border border-slate-200 overflow-x-auto"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Transaction / Multi-Entry Modal -->
+  <div id="txModal" class="hidden-el fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 no-print">
+    <div class="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl bg-white border border-slate-200 shadow-xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="txModalTitle" class="text-base font-semibold">New Entry</h3>
+        <button id="txCloseBtn" class="text-slate-400 hover:text-slate-700 text-sm">Close</button>
+      </div>
+      <form id="txForm" class="space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-600 mb-1">Type</label>
+            <select id="fType" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+              <option value="Receive Payment Students Fee Collection">Receive Payment Students Fee Collection</option>
+              <option value="Invoice">Invoice (Multi-Entry)</option>
+            </select>
+          </div>
+          <div><label class="block text-slate-600 mb-1">Date</label><input id="fDate" type="date" required class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div id="refWrap" class="hidden-el"><label class="block text-slate-600 mb-1">Invoice Ref</label><input id="fInvRef" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+        </div>
+
+        <!-- Single Income/Expense/Manual Fee Fields -->
+        <div id="singleFields" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label id="fCatLabel" class="block text-slate-600 mb-1">Category</label><select id="fCategory" class="w-full rounded-lg border border-slate-200 px-3 py-2"></select></div>
+            <div><label class="block text-slate-600 mb-1">Amount (BDT ৳)</label><input id="fAmount" type="number" step="any" class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block text-slate-600 mb-1">Received From / Student</label><input id="fParty" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+            <div><label class="block text-slate-600 mb-1">Recipient / Mobile No</label><input id="fRecipient" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          </div>
+          <div><label class="block text-slate-600 mb-1">Note</label><input id="fNote" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+        </div>
+
+        <!-- Multi-Entry Invoice Section -->
+        <div id="multiInvoiceBox" class="hidden-el space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block text-slate-600 mb-1">Student Name (Calendar)</label><input id="invStudent" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+            <div><label class="block text-slate-600 mb-1">Student Mobile Number</label><input id="invMobile" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          </div>
+          <div class="flex items-center justify-between">
+            <strong class="text-xs">Course Line Items</strong>
+            <button type="button" id="addInvRowBtn" class="px-3 py-1 rounded-lg border border-teal-300 text-teal-800 font-medium">+ Add Another Course</button>
+          </div>
+          <div id="invLinesWrap" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Invoice-Linked Fee Collection Section -->
+        <div id="multiFeeBox" class="hidden-el space-y-3">
+          <div>
+            <label class="block text-slate-600 mb-1">Select Invoice Group to Collect Fees</label>
+            <select id="feeInvSelect" class="w-full rounded-lg border border-slate-200 px-3 py-2"></select>
+          </div>
+          <div id="feeLinesWrap" class="space-y-2"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="txCancelBtn" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-medium">Save to Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Student Add / Edit Modal (21 columns) -->
+  <div id="stuModal" class="hidden-el fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 no-print">
+    <div class="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl bg-white border border-slate-200 shadow-xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="stuModalTitle" class="text-base font-semibold">Add Student</h3>
+        <button id="stuCloseBtn" class="text-slate-400 hover:text-slate-700 text-sm">Close</button>
+      </div>
+      <form id="stuForm" class="space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-slate-600 mb-1">Admission Date</label><input id="sDate" type="date" required class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Student ID</label><input id="sId" type="text" required class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          <div><label class="block text-slate-600 mb-1">Course Category</label><select id="sCourse" class="w-full rounded-lg border border-slate-200 px-3 py-2"></select></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-slate-600 mb-1">Student Name</label><input id="sName" type="text" required class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Father's Name</label><input id="sFather" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Mother's Name</label><input id="sMother" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-slate-600 mb-1">Mobile Number</label><input id="sMobile" type="text" required class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          <div><label class="block text-slate-600 mb-1">Other Contact</label><input id="sOther" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          <div><label class="block text-slate-600 mb-1">Email</label><input id="sEmail" type="email" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-slate-600 mb-1">Course Starting Date</label><input id="sStart" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Course Ending Date</label><input id="sEnd" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Student Status</label>
+            <select id="sStatus" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <option value="Running">Running</option>
+              <option value="Completed">Completed</option>
+              <option value="Paused">Paused</option>
+              <option value="Dropped">Dropped</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-slate-600 mb-1">NID</label><input id="sNid" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 mono" /></div>
+          <div><label class="block text-slate-600 mb-1">Date of Birth</label><input id="sDob" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Gender</label>
+            <select id="sGender" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-slate-600 mb-1">Marital Status</label>
+            <select id="sMarital" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <option value="Single">Single</option><option value="Married">Married</option><option value="Other">Other</option>
+            </select>
+          </div>
+          <div><label class="block text-slate-600 mb-1">Religion</label><input id="sReligion" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Address</label><input id="sAddress" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+        </div>
+        <div><label class="block text-slate-600 mb-1">Note</label><input id="sNote" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2" /></div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="stuCancelBtn" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-medium">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+  const URL_KEY = 'hisabdesk_gas_webapp_url';
+  const REPORTS = [
+    ['fees','Fees Collection'],['student','Student Report'],['income-expense','Income & Expense'],
+    ['admission','Admission Report'],['course','Course Report'],['due','Due Report'],
+    ['profit-loss','Profit/Loss'],['attendance','Attendance Report'],['certificate','Certificate Report'],
+    ['contact-list','Name & Mobile List'],['monthly-admission','Monthly Admissions']
+  ];
+  let gasUrl = localStorage.getItem(URL_KEY) || '';
+  let sessionToken = '';
+  let state = { settings: { incomeCategories: [], expenseCategories: [], courses: [] }, income: [], expense: [], students: [], invoices: [], attendance: [] };
+  let activeReport = 'income-expense';
+  let editing = null;
+  let editingStudent = null;
+  let calYear = new Date().getFullYear(), calMonth = new Date().getMonth();
+  let chartInstance = null;
+  let studentChartInstance = null;
+  let courseChartInstance = null;
+
+  const $ = (id) => document.getElementById(id);
+  const bdt = (n) => '৳ ' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number(n) || 0);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const genRef = () => 'INV-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(1000 + Math.random()*9000);
+  const isFee = (t) => String(t || '').toLowerCase().includes('fee');
+
+  function parseMeta(note) {
+    let ref='', stu='', mob='', rest=[];
+    String(note || '').split('|').forEach((p) => {
+      const s = p.trim(); if (!s) return;
+      if (/^Ref:/i.test(s)) ref = s.replace(/^Ref:\s*/i, '');
+      else if (/^Student:/i.test(s)) stu = s.replace(/^Student:\s*/i, '');
+      else if (/^Mobile:/i.test(s)) mob = s.replace(/^Mobile:\s*/i, '');
+      else rest.push(s);
+    });
+    return { ref, stu, mob, rest: rest.join(' | ') };
+  }
+
+  function buildMeta(o) {
+    return [o.ref && ('Ref: '+o.ref), o.stu && ('Student: '+o.stu), o.mob && ('Mobile: '+o.mob), o.rest].filter(Boolean).join(' | ');
+  }
+
+  function toast(msg, isErr) {
+    const el = document.createElement('div');
+    el.className = 'px-4 py-2.5 rounded-lg border text-xs shadow-sm ' + (isErr ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-teal-200 text-teal-900');
+    el.textContent = msg;
+    $('toastBox').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  async function api(payload, targetUrl) {
+    const res = await fetch((targetUrl || gasUrl).trim(), {
+      method: 'POST', mode: 'cors', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const json = JSON.parse(await res.text());
+    if (!json.ok) throw new Error(json.error || 'Request failed');
+    return json;
+  }
+
+  function showConnModal(canCancel) {
+    $('gasUrlInput').value = gasUrl;
+    $('connError').classList.add('hidden-el');
+    $('connCancelBtn').classList.toggle('hidden-el', !canCancel);
+    $('connModal').classList.remove('hidden-el');
+  }
+  $('connCancelBtn').onclick = () => $('connModal').classList.add('hidden-el');
+  $('openConnFromLogin').onclick = () => showConnModal(!!gasUrl);
+  $('changeUrlBtn').onclick = () => showConnModal(true);
+
+  $('connForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const u = $('gasUrlInput').value.trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(\?.*)?$/i.test(u)) {
+      $('connError').textContent = 'Enter a valid Google Apps Script Web App URL starting with https://script.google.com/macros/s/ and ending with /exec.';
+      $('connError').classList.remove('hidden-el');
+      return;
+    }
+    try {
+      await api({ action: 'ping' }, u);
+      gasUrl = u; localStorage.setItem(URL_KEY, u);
+      $('savedUrlStatus').textContent = 'Web App URL saved';
+      $('connModal').classList.add('hidden-el');
+      toast('Connected to Google Apps Script.');
+    } catch (err) {
+      $('connError').textContent = err.message || 'Could not connect to Apps Script URL.';
+      $('connError').classList.remove('hidden-el');
+    }
+  };
+
+  $('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!gasUrl) return showConnModal(false);
+    $('loginError').classList.add('hidden-el');
+    try {
+      const res = await api({ action: 'login', username: $('loginUsername').value.trim(), password: $('loginPassword').value });
+      sessionToken = res.token;
+      $('signedInUser').textContent = res.username;
+      $('loginView').classList.add('hidden-el');
+      $('appView').classList.remove('hidden-el');
+      await loadData();
+    } catch (err) {
+      $('loginError').textContent = err.message;
+      $('loginError').classList.remove('hidden-el');
+    }
+  };
+
+  function logout() {
+    if (gasUrl && sessionToken) api({ action: 'logout', token: sessionToken }).catch(() => {});
+    sessionToken = '';
+    state = { settings: { incomeCategories: [], expenseCategories: [], courses: [] }, income: [], expense: [], students: [], invoices: [], attendance: [] };
+    $('appView').classList.add('hidden-el');
+    $('loginView').classList.remove('hidden-el');
+  }
+  $('logoutBtn').onclick = logout;
+  $('logoutBtnDesktop').onclick = logout;
+
+  const normalizeCourseKey = (name) => String(name || '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const findCourseSetting = (name) => {
+    const key = normalizeCourseKey(name);
+    if (!key) return null;
+    return (state.settings.courses || []).find((c) => normalizeCourseKey(c.name) === key) || null;
+  };
+  const normalizePrice = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return '';
+    if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : '';
+    const bn = '০১২৩৪৫৬৭৮৯';
+    const str = String(raw).replace(/\u00A0/g, ' ').replace(/[০-৯]/g, (ch) => String(bn.indexOf(ch))).trim();
+    if (!str) return '';
+    const cleaned = str.replace(/[৳,\s]|BDT|Tk\.?/gi, '');
+    if (!cleaned) return '';
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? String(num) : str;
+  };
+
+  async function apiAddBatch(sheetName, records) {
+    try {
+      return await api({ action: 'addRecordsBatch', token: sessionToken, sheetName, records });
+    } catch (err) {
+      if (/unknown action.*addrecordsbatch/i.test(String(err && err.message || err))) {
+        for (const record of records) {
+          await api({ action: 'addRecord', token: sessionToken, sheetName, record });
+        }
+        return { ok: true, insertedCount: records.length };
+      }
+      throw err;
+    }
+  }
+
+  async function loadData() {
+    const res = await api({ action: 'getAllData', token: sessionToken });
+    if (res && res.settings && Array.isArray(res.settings.courses)) {
+      const hasPriceMap = typeof res.settings.coursePrices === 'object' && res.settings.coursePrices !== null;
+      const anyPriceKey = res.settings.courses.some((c) => 'price' in c || 'Course Price' in c || 'Price' in c);
+      if (res.settings.courses.length > 0 && !hasPriceMap && !anyPriceKey) {
+        toast('Your deployed Apps Script is not sending Settings Column E (Course Price). Paste the latest Code.gs and deploy a New version.', true);
+      }
+      const priceMap = res.settings.coursePrices || {};
+      res.settings.courses = res.settings.courses.map((c) => {
+        const name = String(c.name ?? c['Course List'] ?? c['Course Name'] ?? '').replace(/\u00A0/g, ' ').trim();
+        const rawPrice = c.price !== undefined && c.price !== '' ? c.price
+          : c['Course Price'] !== undefined && c['Course Price'] !== '' ? c['Course Price']
+          : c.Price !== undefined && c.Price !== '' ? c.Price
+          : priceMap[normalizeCourseKey(name)];
+        return { ...c, name, description: String(c.description ?? c['Course Description'] ?? '').trim(), price: normalizePrice(rawPrice) };
+      });
+    }
+    state = res;
+    renderAll();
+  }
+  $('syncBtn').onclick = () => loadData().then(() => toast('Synced.')).catch((e) => toast(e.message, true));
+
+  function invoiceGroups() {
+    const paidMap = {};
+    (state.income || []).forEach((r) => {
+      if (!isFee(r.Type)) return;
+      const m = parseMeta(r.Note); if (!m.ref) return;
+      const k = m.ref + '|' + String(r['Received By Item'] || '').toLowerCase();
+      paidMap[k] = (paidMap[k] || 0) + (Number(r.Amount) || 0);
+    });
+    const groups = {};
+    (state.invoices || []).forEach((inv) => {
+      const m = parseMeta(inv.Note);
+      const ref = m.ref || ('INV-ROW-' + inv.rowIndex);
+      if (!groups[ref]) groups[ref] = { ref, date: String(inv.Date || '').slice(0,10), stu: m.stu || 'Student', mob: m.mob || '', items: [], billed: 0, paid: 0, due: 0 };
+      const cName = String(inv['Course Name'] || '');
+      const k = ref + '|' + cName.toLowerCase();
+      const billed = Number(inv.Amount) || 0;
+      const paid = Math.min(billed, paidMap[k] || 0);
+      paidMap[k] = Math.max(0, (paidMap[k] || 0) - billed);
+      groups[ref].items.push({ rowIndex: inv.rowIndex, courseName: cName, quantity: Math.max(1, Number(inv.Quantity) || 1), discount: Number(inv.Discount) || 0, billed, paid, due: Math.max(0, billed - paid) });
+      groups[ref].billed += billed;
+      groups[ref].paid += paid;
+      groups[ref].due += Math.max(0, billed - paid);
+    });
+    return Object.values(groups).sort((a,b) => b.date.localeCompare(a.date));
+  }
+
+  function unifiedTx() {
+    const list = [];
+    (state.income || []).forEach((r) => {
+      const m = parseMeta(r.Note);
+      list.push({ sheet: 'Income Data', rowIndex: r.rowIndex, date: String(r.Date || '').slice(0,10),
+        type: isFee(r.Type) ? 'Receive Payment Students Fee Collection' : 'Income',
+        category: r['Received By Item'] || '', ref: m.ref, party: r['Received From'] || m.stu || '', recipient: r['Recipient No'] || m.mob || '',
+        amount: Number(r.Amount) || 0, note: m.rest || r.Note || '' });
+    });
+    (state.expense || []).forEach((r) => list.push({ sheet: 'Expense Data', rowIndex: r.rowIndex, date: String(r.Date || '').slice(0,10),
+      type: 'Expense', category: r.Category || '', ref: '', party: '', recipient: r['Recipient No'] || '', amount: Number(r.Amount) || 0, note: r.Note || '' }));
+    (state.invoices || []).forEach((r) => {
+      const m = parseMeta(r.Note);
+      list.push({ sheet: 'Invoice Data', rowIndex: r.rowIndex, date: String(r.Date || '').slice(0,10),
+        type: 'Invoice', category: r['Course Name'] || '', ref: m.ref, party: m.stu || '', recipient: m.mob || '', amount: Number(r.Amount) || 0, note: m.rest || '' });
+    });
+    return list.sort((a,b) => b.date.localeCompare(a.date));
+  }
+
+  function renderAll() {
+    const txs = unifiedTx();
+    const groups = invoiceGroups();
+    let inc=0, exp=0, months={};
+    txs.forEach((t) => {
+      const m = t.date.slice(0,7);
+      if (m && !months[m]) months[m] = { inc:0, exp:0, fees:0, inv:0 };
+      if (t.type === 'Income') { inc += t.amount; if (m) months[m].inc += t.amount; }
+      if (t.type === 'Receive Payment Students Fee Collection') { inc += t.amount; if (m) { months[m].inc += t.amount; months[m].fees += t.amount; } }
+      if (t.type === 'Expense') { exp += t.amount; if (m) months[m].exp += t.amount; }
+      if (t.type === 'Invoice' && m) months[m].inv += t.amount;
+    });
+    $('kpiIncome').textContent = bdt(inc);
+    $('kpiExpense').textContent = bdt(exp);
+    $('kpiNet').textContent = bdt(inc - exp);
+    $('kpiStudents').textContent = (state.students || []).length;
+    $('kpiDue').textContent = 'Due: ' + bdt(groups.reduce((s,g) => s + g.due, 0));
+
+    const mKeys = Object.keys(months).sort();
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart($('monthlyChart'), {
+      type: 'bar',
+      data: { labels: mKeys, datasets: [
+        { label: 'Income', data: mKeys.map(k => months[k].inc), backgroundColor: '#0F766E' },
+        { label: 'Expense', data: mKeys.map(k => months[k].exp), backgroundColor: '#DC2626' },
+        { label: 'Invoiced', data: mKeys.map(k => months[k].inv), backgroundColor: '#D97706' }
+      ]}, options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    // Month-wise Student Admissions chart
+    const stuMonths = {};
+    (state.students || []).forEach((s) => {
+      const k = String(s.Date || '').slice(0, 7);
+      if (k) stuMonths[k] = (stuMonths[k] || 0) + 1;
+    });
+    const smKeys = Object.keys(stuMonths).sort();
+    if (studentChartInstance) studentChartInstance.destroy();
+    studentChartInstance = new Chart($('studentChart'), {
+      type: 'bar',
+      data: { labels: smKeys, datasets: [
+        { label: 'New Students', data: smKeys.map(k => stuMonths[k]), backgroundColor: '#0D9488' }
+      ]}, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    // Course Management chart
+    const courseCounts = {};
+    (state.settings.courses || []).forEach((c) => { if (c.name) courseCounts[c.name] = 0; });
+    (state.students || []).forEach((s) => {
+      const cName = String(s['Course Category'] || '').trim();
+      if (cName) courseCounts[cName] = (courseCounts[cName] || 0) + 1;
+    });
+    const cKeys = Object.keys(courseCounts);
+    if (courseChartInstance) courseChartInstance.destroy();
+    courseChartInstance = new Chart($('courseChart'), {
+      type: 'bar',
+      data: { labels: cKeys, datasets: [
+        { label: 'Enrolled Students', data: cKeys.map(k => courseCounts[k]), backgroundColor: '#334155' }
+      ]}, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    // Transactions table
+    const q = $('txSearch').value.toLowerCase(), ft = $('txFilter').value;
+    const tb = $('txTableBody'); tb.innerHTML = '';
+    txs.filter(t => (ft==='ALL' || t.type===ft) && (!q || (t.category+t.ref+t.party+t.note).toLowerCase().includes(q))).forEach((t) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="p-3 mono">${esc(t.date)}</td><td class="p-3">${esc(t.type)}</td><td class="p-3 font-medium">${esc(t.category)} ${t.ref?`<span class="mono text-slate-400 text-[11px]">${esc(t.ref)}</span>`:''}</td><td class="p-3">${esc(t.party||t.recipient||'—')}</td><td class="p-3 text-right mono font-medium">${bdt(t.amount)}</td><td class="p-3 text-right whitespace-nowrap"><button class="text-teal-700 hover:underline mr-2">Edit</button><button class="text-red-600 hover:underline">Delete</button></td>`;
+      tr.querySelectorAll('button')[0].onclick = () => openTxModal(t);
+      tr.querySelectorAll('button')[1].onclick = async () => {
+        try {
+          await api({ action:'deleteRecord', token:sessionToken, sheetName:t.sheet, rowIndex:t.rowIndex });
+          toast('Deleted.');
+          await loadData();
+        } catch (err) { toast(err.message || 'Delete failed.', true); }
+      };
+      tb.appendChild(tr);
+    });
+
+    // Invoice groups
+    $('invoiceGroupsContainer').innerHTML = groups.map((g) => `
+      <div class="rounded-xl bg-white border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div><strong class="mono">${esc(g.ref)}</strong> · ${esc(g.stu)} · <span class="mono text-slate-500">${esc(g.mob)}</span></div>
+          <div class="flex items-center gap-3 mono"><span>Billed: ${bdt(g.billed)}</span><span class="text-teal-700">Paid: ${bdt(g.paid)}</span><span class="text-amber-700 font-semibold">Due: ${bdt(g.due)}</span>${g.due>0?`<button data-collect="${esc(g.ref)}" class="px-2.5 py-1 rounded bg-teal-700 text-white font-sans">Collect</button>`:''}</div>
+        </div>
+        <div class="divide-y divide-slate-100 text-xs">${g.items.map(i => `<div class="px-5 py-2 flex justify-between"><span>${esc(i.courseName)} · Qty ${i.quantity}${i.discount>0?` · Disc ${bdt(i.discount)}`:''}</span><span class="mono">Billed ${bdt(i.billed)} · Paid ${bdt(i.paid)} · Due ${bdt(i.due)}</span></div>`).join('')}</div>
+      </div>`).join('') || '<p class="text-xs text-slate-500">No invoices yet.</p>';
+    document.querySelectorAll('[data-collect]').forEach(btn => btn.onclick = () => openTxModal(null, 'Receive Payment Students Fee Collection', btn.getAttribute('data-collect')));
+
+    // Students
+    const sb = $('studentTableBody'); sb.innerHTML = '';
+    (state.students || []).forEach((s) => {
+      const start = String(s['Course Starting Date']||'').slice(0,10);
+      const end = String(s['Course Ending Date']||start).slice(0,10);
+      const sched = start ? `${start} – ${end}` : '—';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="p-3 mono">${esc(s['Student ID'])}</td><td class="p-3 font-medium">${esc(s['Student Name'])}</td><td class="p-3">${esc(s['Course Category'])}</td><td class="p-3 mono">${esc(s['Mobile Number'])}</td><td class="p-3 mono text-slate-600">${esc(sched)}</td><td class="p-3">${esc(s['Student Status']||'Running')}</td><td class="p-3 text-right whitespace-nowrap"><button class="text-teal-700 hover:underline mr-2">Edit</button><button class="text-red-600 hover:underline">Delete</button></td>`;
+      const btns = tr.querySelectorAll('button');
+      btns[0].onclick = () => openStuModal(s);
+      btns[1].onclick = async () => {
+        try {
+          await api({ action:'deleteRecord', token:sessionToken, sheetName:'Student Info', rowIndex:s.rowIndex });
+          toast('Deleted.');
+          await loadData();
+        } catch (err) { toast(err.message || 'Delete failed.', true); }
+      };
+      sb.appendChild(tr);
+    });
+
+    // Settings
+    $('listIncCat').innerHTML = (state.settings.incomeCategories||[]).map(x=>`<li class="py-2">${esc(x.value)}</li>`).join('') || '<li class="py-2 text-slate-400">Empty</li>';
+    $('listExpCat').innerHTML = (state.settings.expenseCategories||[]).map(x=>`<li class="py-2">${esc(x.value)}</li>`).join('') || '<li class="py-2 text-slate-400">Empty</li>';
+    $('listCourses').innerHTML = (state.settings.courses||[]).map(x=>`<li class="py-2"><strong>${esc(x.name)}</strong> ${x.price?`<span class="mono text-teal-700">${bdt(x.price)}</span>`:'<span class="text-slate-400">(Blank)</span>'}<div class="text-slate-500">${esc(x.description)}</div></li>`).join('') || '<li class="py-2 text-slate-400">Empty</li>';
+
+    renderCalendar();
+    renderReport(months, groups, txs);
+  }
+
+  function renderCalendar() {
+    const dt = new Date(calYear, calMonth, 1);
+    $('calMonthLabel').textContent = dt.toLocaleDateString('en-US', { month:'long', year:'numeric' });
+    const days = new Date(calYear, calMonth+1, 0).getDate();
+    const grid = $('calGrid');
+    grid.innerHTML = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div class="p-2 text-center text-xs font-medium text-slate-500 bg-slate-50 border-b border-r border-slate-200">${d}</div>`).join('');
+    for (let i=0;i<dt.getDay();i++) grid.innerHTML += `<div class="min-h-[100px] border-b border-r border-slate-100 bg-slate-50/40"></div>`;
+    for (let d=1;d<=days;d++) {
+      const iso = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const evs = (state.students||[]).filter(st => {
+        const s = String(st['Course Starting Date']||'').slice(0,10);
+        const e = String(st['Course Ending Date']||s).slice(0,10);
+        return s && s<=iso && e>=iso;
+      });
+      const badges = evs.slice(0,3).map(st => `<div class="mt-1 px-1.5 py-0.5 rounded bg-teal-50 border border-teal-200 text-teal-900 text-[10px] truncate"><strong>${esc(st['Student Name']||'Student')}</strong> · ${esc(st['Course Category']||'Course')} · ${esc(st['Mobile Number']||'')}</div>`).join('');
+      grid.innerHTML += `<div class="min-h-[100px] p-1.5 border-b border-r border-slate-100"><div class="text-xs mono text-slate-600">${d}</div>${badges}</div>`;
+    }
+  }
+  $('calPrev').onclick = () => { if (calMonth===0){calYear--;calMonth=11;}else calMonth--; renderCalendar(); };
+  $('calNext').onclick = () => { if (calMonth===11){calYear++;calMonth=0;}else calMonth++; renderCalendar(); };
+
+  function renderReport(months, groups, txs) {
+    $('reportTabs').innerHTML = REPORTS.map(([id, label]) => `<button data-rep="${id}" class="px-3 py-1.5 rounded-lg text-xs font-medium ${activeReport===id?'bg-teal-700 text-white':'bg-white border border-slate-200 text-slate-700'}">${label}</button>`).join('');
+    document.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { activeReport=b.getAttribute('data-rep'); renderReport(months, groups, txs); });
+    const c = $('reportContainer');
+    const tbl = (head, rows) => `<table class="w-full text-left border-collapse text-xs"><thead><tr class="border-b border-slate-200 bg-slate-50 text-slate-500">${head.map(h=>`<th class="p-3">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100">${rows.join('')||`<tr><td colspan="${head.length}" class="p-6 text-center text-slate-400">No data</td></tr>`}</tbody></table>`;
+
+    if (activeReport==='income-expense' || activeReport==='profit-loss') {
+      c.innerHTML = tbl(['Month','Income','Student Fees','Expense','Invoiced','Net Profit/Loss'],
+        Object.keys(months).sort().map(k => { const m=months[k]; return `<tr><td class="p-3 font-medium">${k}</td><td class="p-3 mono text-teal-700">${bdt(m.inc)}</td><td class="p-3 mono">${bdt(m.fees)}</td><td class="p-3 mono text-red-600">${bdt(m.exp)}</td><td class="p-3 mono text-amber-700">${bdt(m.inv)}</td><td class="p-3 mono font-semibold">${bdt(m.inc-m.exp)}</td></tr>`; }));
+    } else if (activeReport==='fees') {
+      c.innerHTML = tbl(['Date','Ref','Student','Mobile','Course','Amount'],
+        txs.filter(t=>isFee(t.type)).map(t=>`<tr><td class="p-3 mono">${esc(t.date)}</td><td class="p-3 mono">${esc(t.ref)}</td><td class="p-3">${esc(t.party)}</td><td class="p-3 mono">${esc(t.recipient)}</td><td class="p-3">${esc(t.category)}</td><td class="p-3 mono font-semibold text-teal-700">${bdt(t.amount)}</td></tr>`));
+    } else if (activeReport==='due') {
+      c.innerHTML = tbl(['Ref','Student','Mobile','Courses','Billed','Paid','Due'],
+        groups.map(g=>`<tr><td class="p-3 mono">${esc(g.ref)}</td><td class="p-3">${esc(g.stu)}</td><td class="p-3 mono">${esc(g.mob)}</td><td class="p-3">${esc(g.items.map(i=>i.courseName).join(', '))}</td><td class="p-3 mono">${bdt(g.billed)}</td><td class="p-3 mono text-teal-700">${bdt(g.paid)}</td><td class="p-3 mono font-semibold text-amber-700">${bdt(g.due)}</td></tr>`));
+    } else if (activeReport==='contact-list') {
+      c.innerHTML = tbl(['ID','Student Name','Course','Mobile','Other Contact'],
+        (state.students||[]).map(s=>`<tr><td class="p-3 mono">${esc(s['Student ID'])}</td><td class="p-3 font-medium">${esc(s['Student Name'])}</td><td class="p-3">${esc(s['Course Category'])}</td><td class="p-3 mono">${esc(s['Mobile Number'])}</td><td class="p-3 mono">${esc(s['Other Contact'])}</td></tr>`));
+    } else if (activeReport==='student' || activeReport==='admission') {
+      c.innerHTML = tbl(['Date','ID','Student Name','Course','Mobile','Address'],
+        (state.students||[]).map(s=>`<tr><td class="p-3 mono">${esc(String(s.Date||'').slice(0,10))}</td><td class="p-3 mono">${esc(s['Student ID'])}</td><td class="p-3 font-medium">${esc(s['Student Name'])}</td><td class="p-3">${esc(s['Course Category'])}</td><td class="p-3 mono">${esc(s['Mobile Number'])}</td><td class="p-3">${esc(s.Address)}</td></tr>`));
+    } else if (activeReport==='monthly-admission') {
+      const m={}; (state.students||[]).forEach(s=>{ const k=String(s.Date||'').slice(0,7); if(k) m[k]=(m[k]||0)+1; });
+      c.innerHTML = tbl(['Month','New Admissions'], Object.keys(m).sort().map(k=>`<tr><td class="p-3">${k}</td><td class="p-3 mono font-semibold">${m[k]}</td></tr>`));
+    } else if (activeReport==='course') {
+      c.innerHTML = tbl(['Course','Price (Col E)','Enrolled','Billed','Collected'],
+        (state.settings.courses||[]).map(co=>{
+          const cl = co.name.toLowerCase();
+          const enr = (state.students||[]).filter(s=>String(s['Course Category']||'').toLowerCase()===cl).length;
+          const bil = (state.invoices||[]).filter(i=>String(i['Course Name']||'').toLowerCase()===cl).reduce((a,i)=>a+(Number(i.Amount)||0),0);
+          const col = txs.filter(t=>isFee(t.type)&&t.category.toLowerCase()===cl).reduce((a,t)=>a+t.amount,0);
+          return `<tr><td class="p-3 font-medium">${esc(co.name)}</td><td class="p-3 mono">${co.price?bdt(co.price):'Blank'}</td><td class="p-3 mono">${enr}</td><td class="p-3 mono">${bdt(bil)}</td><td class="p-3 mono text-teal-700">${bdt(col)}</td></tr>`;
+        }));
+    } else if (activeReport==='attendance') {
+      const m={}; (state.attendance||[]).forEach(a=>{ const k=a['Student ID']||a['Student Name']; if(!m[k]) m[k]={n:a['Student Name'],c:a['Course Name'],p:0,t:0}; m[k].t++; if(a.Status!=='Absent') m[k].p++; });
+      c.innerHTML = tbl(['Student','Course','Present/Late','Total','Rate %'], Object.values(m).map(r=>`<tr><td class="p-3 font-medium">${esc(r.n)}</td><td class="p-3">${esc(r.c)}</td><td class="p-3 mono">${r.p}</td><td class="p-3 mono">${r.t}</td><td class="p-3 mono">${r.t?Math.round(r.p/r.t*100):0}%</td></tr>`));
+    } else if (activeReport==='certificate') {
+      c.innerHTML = tbl(['Student','Course','Mobile','Start','End','Status','Certificate'],
+        (state.students||[]).map(st=>{ const status=String(st['Student Status']||'Running'); return `<tr><td class="p-3 font-medium">${esc(st['Student Name']||'Student')}</td><td class="p-3">${esc(st['Course Category'])}</td><td class="p-3 mono">${esc(st['Mobile Number'])}</td><td class="p-3 mono">${esc(String(st['Course Starting Date']||'').slice(0,10))}</td><td class="p-3 mono">${esc(String(st['Course Ending Date']||'').slice(0,10))}</td><td class="p-3">${esc(status)}</td><td class="p-3">${status.toLowerCase()==='completed'?'Eligible':'In Progress'}</td></tr>`; }));
+    }
+  }
+
+  function addInvRow() {
+    const div = document.createElement('div');
+    div.className = 'inv-row grid grid-cols-2 sm:grid-cols-6 gap-2 p-3 border border-slate-200 rounded-lg bg-slate-50';
+    const dlId = 'dl-price-' + Date.now() + '-' + Math.floor(Math.random()*999);
+    const opts = (state.settings.courses||[]).map(c => `<option value="${esc(c.name)}" data-desc="${esc(c.description)}" data-price="${esc(c.price)}">${esc(c.name)}${c.price?` — ${bdt(c.price)}`:''}</option>`).join('');
+    const pOpts = Array.from(new Set((state.settings.courses||[]).map(c => String(c.price||'').trim()).filter(Boolean)))
+      .map(p => `<option value="${esc(p)}"></option>`).join('');
+    div.innerHTML = `
+      <select class="i-course col-span-2 rounded border border-slate-200 px-2 py-1.5 bg-white"><option value="">Select course…</option>${opts}</select>
+      <input type="number" step="any" list="${dlId}" class="i-price rounded border border-slate-200 px-2 py-1.5 mono" placeholder="Price (blank)" />
+      <datalist id="${dlId}">${pOpts}</datalist>
+      <input type="number" step="1" min="1" class="i-qty rounded border border-slate-200 px-2 py-1.5 mono" value="1" placeholder="Qty" />
+      <input type="number" step="any" class="i-disc rounded border border-slate-200 px-2 py-1.5 mono" value="0" placeholder="Disc" />
+      <input type="number" step="any" class="i-amt rounded border border-slate-200 px-2 py-1.5 mono font-semibold" placeholder="Amount (blank)" />
+      <input type="text" class="i-desc col-span-5 rounded border border-slate-200 px-2 py-1.5" placeholder="Course description" />
+      <button type="button" class="i-del text-red-600 font-medium">Remove</button>
+    `;
+    const cSel = div.querySelector('.i-course'), pIn = div.querySelector('.i-price'), qIn = div.querySelector('.i-qty'), dIn = div.querySelector('.i-disc'), aIn = div.querySelector('.i-amt'), descIn = div.querySelector('.i-desc');
+    const recalc = () => {
+      if (pIn.value.trim() === '') { aIn.value = ''; return; }
+      const qty = Math.max(1, Number(qIn.value) || 1);
+      aIn.value = Math.max(0, Number(pIn.value) * qty - Number(dIn.value || 0));
+    };
+    cSel.onchange = () => {
+      const matched = findCourseSetting(cSel.value);
+      const opt = cSel.selectedOptions[0];
+      descIn.value = matched ? (matched.description || '') : (opt ? (opt.getAttribute('data-desc') || '') : '');
+      const rawP = matched ? (matched.price || '') : (opt ? (opt.getAttribute('data-price') || '') : '');
+      pIn.value = rawP; // Strictly from Settings Col E; stays blank if empty!
+      recalc();
+    };
+    pIn.oninput = recalc; qIn.oninput = recalc; dIn.oninput = recalc;
+    div.querySelector('.i-del').onclick = () => div.remove();
+    $('invLinesWrap').appendChild(div);
+  }
+  $('addInvRowBtn').onclick = () => addInvRow();
+
+  function renderFeeGroupLines(ref) {
+    const grp = invoiceGroups().find(g => g.ref === ref);
+    $('feeLinesWrap').innerHTML = grp ? grp.items.map(i => `
+      <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 border border-slate-200 rounded-lg bg-slate-50">
+        <div><strong>${esc(i.courseName)}</strong> <span class="mono text-slate-500">Billed ${bdt(i.billed)} · Due ${bdt(i.due)}</span></div>
+        <input type="number" step="any" data-course="${esc(i.courseName)}" value="${i.due>0?i.due:''}" placeholder="Collect ৳" class="fee-item-amt w-32 rounded border border-slate-200 px-2 py-1 mono" />
+      </div>`).join('') : '';
+  }
+  $('feeInvSelect').onchange = () => renderFeeGroupLines($('feeInvSelect').value);
+
+  function syncFormMode() {
+    const t = $('fType').value;
+    const isMultiInv = !editing && t === 'Invoice';
+    const isMultiFee = !editing && t === 'Receive Payment Students Fee Collection' && invoiceGroups().length > 0;
+    $('refWrap').classList.toggle('hidden-el', !isMultiInv);
+    $('singleFields').classList.toggle('hidden-el', isMultiInv || isMultiFee);
+    $('multiInvoiceBox').classList.toggle('hidden-el', !isMultiInv);
+    $('multiFeeBox').classList.toggle('hidden-el', !isMultiFee);
+    let opts = t==='Income' ? (state.settings.incomeCategories||[]).map(c=>c.value)
+             : t==='Expense' ? (state.settings.expenseCategories||[]).map(c=>c.value)
+             : (state.settings.courses||[]).map(c=>c.name);
+    $('fCategory').innerHTML = opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('') || '<option value="General">General</option>';
+    if (t === 'Receive Payment Students Fee Collection' && !isMultiFee && !editing) {
+      const sel = findCourseSetting($('fCategory').value);
+      $('fAmount').value = sel ? sel.price : '';
+    }
+  }
+  $('fType').onchange = syncFormMode;
+  $('fCategory').onchange = () => {
+    if (!editing && $('fType').value === 'Receive Payment Students Fee Collection') {
+      const sel = findCourseSetting($('fCategory').value);
+      if (sel) $('fAmount').value = sel.price;
+    }
+  };
+
+  function openTxModal(tx, forceType, presetRef) {
+    editing = tx || null;
+    $('txModalTitle').textContent = tx ? 'Edit Entry' : 'New Entry';
+    $('fType').value = tx ? tx.type : (forceType || 'Income');
+    $('fType').disabled = !!tx;
+    $('fDate').value = tx ? tx.date : new Date().toISOString().slice(0,10);
+    $('fInvRef').value = genRef();
+    $('invLinesWrap').innerHTML = '';
+    if (!tx) addInvRow();
+    $('feeInvSelect').innerHTML = invoiceGroups().map(g => `<option value="${esc(g.ref)}">${esc(g.ref)} · ${esc(g.stu)} (Due: ${bdt(g.due)})</option>`).join('');
+    if (presetRef) $('feeInvSelect').value = presetRef;
+    renderFeeGroupLines($('feeInvSelect').value);
+    syncFormMode();
+    if (tx) {
+      if (tx.category && !Array.from($('fCategory').options).some(o => o.value === tx.category)) {
+        const extra = document.createElement('option');
+        extra.value = tx.category; extra.textContent = tx.category;
+        $('fCategory').appendChild(extra);
+      }
+      $('fCategory').value = tx.category;
+      $('fParty').value = tx.party;
+      $('fRecipient').value = tx.recipient;
+      $('fAmount').value = tx.amount;
+      $('fNote').value = tx.note;
+    } else {
+      $('fParty').value = ''; $('fRecipient').value = ''; $('fNote').value = '';
+      if ($('fType').value !== 'Receive Payment Students Fee Collection') $('fAmount').value = '';
+    }
+    $('txModal').classList.remove('hidden-el');
+  }
+  $('newEntryBtn').onclick = () => openTxModal(null, 'Income');
+  $('btnNewMultiInvoice').onclick = () => openTxModal(null, 'Invoice');
+  $('btnCollectFee').onclick = () => openTxModal(null, 'Receive Payment Students Fee Collection');
+  $('txCloseBtn').onclick = () => $('txModal').classList.add('hidden-el');
+  $('txCancelBtn').onclick = () => $('txModal').classList.add('hidden-el');
+
+  $('txForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const t = $('fType').value;
+    try {
+      if (!editing && t === 'Invoice') {
+        const ref = $('fInvRef').value.trim() || genRef();
+        const rows = Array.from(document.querySelectorAll('.inv-row')).map(row => {
+          const courseName = row.querySelector('.i-course').value;
+          const matched = findCourseSetting(courseName);
+          const rawP = row.querySelector('.i-price').value.trim();
+          const finalPrice = rawP !== '' ? rawP : (matched ? matched.price : '');
+          const qty = Math.max(1, Number(row.querySelector('.i-qty').value) || 1);
+          const disc = Number(row.querySelector('.i-disc').value) || 0;
+          const rawA = row.querySelector('.i-amt').value.trim();
+          const finalAmt = rawA !== '' ? Number(rawA) : (finalPrice !== '' ? Math.max(0, Number(finalPrice) * qty - disc) : '');
+          return {
+            Date: $('fDate').value, Type: 'Invoice',
+            'Course Name': courseName,
+            'Course Description': row.querySelector('.i-desc').value || (matched ? matched.description : ''),
+            'Course Price': finalPrice === '' ? '' : Number(finalPrice),
+            Quantity: qty,
+            Discount: disc,
+            Amount: finalAmt,
+            Note: buildMeta({ ref, stu: $('invStudent').value.trim(), mob: $('invMobile').value.trim() }),
+            'Student Photo': ''
+          };
+        }).filter(r => r['Course Name']);
+        if (!rows.length) return toast('Add at least one course row.', true);
+        await apiAddBatch('Invoice Data', rows);
+        toast(`Saved ${rows.length} invoice items.`);
+      } else if (!editing && t === 'Receive Payment Students Fee Collection' && invoiceGroups().length > 0) {
+        const grp = invoiceGroups().find(g => g.ref === $('feeInvSelect').value);
+        if (!grp) return toast('Select an invoice group first.', true);
+        const rows = Array.from(document.querySelectorAll('.fee-item-amt')).map(inp => {
+          const amt = Number(inp.value) || 0;
+          if (amt <= 0) return null;
+          return {
+            Date: $('fDate').value, Type: 'Receive Payment Students Fee Collection',
+            'Received From': grp.stu || '',
+            'Received By Item': inp.getAttribute('data-course'),
+            Amount: amt, 'Recipient No': grp.mob || '',
+            Note: buildMeta({ ref: grp.ref, stu: grp.stu, mob: grp.mob })
+          };
+        }).filter(Boolean);
+        if (!rows.length) return toast('Enter an amount for at least one course.', true);
+        await apiAddBatch('Income Data', rows);
+        toast(`Collected ${rows.length} fee entry(s).`);
+      } else {
+        const sheetName = t==='Expense' ? 'Expense Data' : (t==='Invoice' ? 'Invoice Data' : 'Income Data');
+        let record;
+        if (t==='Expense') {
+          record = { Date:$('fDate').value, Type:'Expense', Category:$('fCategory').value, Amount:Number($('fAmount').value)||0, 'Recipient No':$('fRecipient').value, Note:$('fNote').value };
+        } else if (t==='Invoice') {
+          const orig = (state.invoices||[]).find(i => i.rowIndex === editing?.rowIndex) || {};
+          const courseObj = (state.settings.courses||[]).find(c => c.name.trim().toLowerCase() === String($('fCategory').value||'').trim().toLowerCase());
+          record = {
+            Date: $('fDate').value, Type: 'Invoice',
+            'Course Name': $('fCategory').value,
+            'Course Description': orig['Course Description'] || (courseObj ? courseObj.description : ''),
+            'Course Price': orig['Course Price'] === '' ? '' : (orig['Course Price'] ?? ''),
+            Quantity: Math.max(1, Number(orig.Quantity) || 1),
+            Discount: Number(orig.Discount) || 0,
+            Amount: $('fAmount').value === '' ? '' : Number($('fAmount').value),
+            Note: buildMeta({ ref: editing?.ref || '', stu: $('fParty').value.trim(), mob: $('fRecipient').value.trim(), rest: $('fNote').value.trim() }),
+            'Student Photo': orig['Student Photo'] || ''
+          };
+        } else {
+          const finalNote = editing && isFee(t) && editing.ref
+            ? buildMeta({ ref: editing.ref, stu: $('fParty').value.trim(), mob: $('fRecipient').value.trim(), rest: $('fNote').value.trim() })
+            : $('fNote').value;
+          record = { Date:$('fDate').value, Type:t, 'Received From':$('fParty').value, 'Received By Item':$('fCategory').value, Amount:Number($('fAmount').value)||0, 'Recipient No':$('fRecipient').value, Note:finalNote };
+        }
+        await api({ action: editing?'updateRecord':'addRecord', token:sessionToken, sheetName, rowIndex:editing?.rowIndex, record });
+        toast(editing ? 'Updated.' : 'Saved.');
+      }
+      $('txModal').classList.add('hidden-el');
+      await loadData();
+    } catch (err) {
+      toast(err.message || 'Save failed.', true);
+    }
+  };
+
+  function openStuModal(stu) {
+    editingStudent = stu || null;
+    $('stuModalTitle').textContent = stu ? 'Edit Student' : 'Add Student';
+    const cOpts = (state.settings.courses||[]).map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    $('sCourse').innerHTML = cOpts || '<option value="">General</option>';
+    const today = new Date().toISOString().slice(0,10);
+    const savedCourse = stu ? String(stu['Course Category'] || '') : '';
+    if (savedCourse && !Array.from($('sCourse').options).some(o => o.value === savedCourse)) {
+      const extra = document.createElement('option');
+      extra.value = savedCourse; extra.textContent = savedCourse;
+      $('sCourse').appendChild(extra);
+    }
+    $('sDate').value = stu ? String(stu.Date||'').slice(0,10) || today : today;
+    $('sId').value = stu ? (stu['Student ID']||'') : 'STU-' + String((state.students||[]).length + 1).padStart(3,'0');
+    $('sCourse').value = stu ? savedCourse : ((state.settings.courses||[])[0]?.name || '');
+    $('sName').value = stu ? (stu['Student Name']||'') : '';
+    $('sFather').value = stu ? (stu["Father's Name"]||'') : '';
+    $('sMother').value = stu ? (stu["Mother's Name"]||'') : '';
+    $('sMobile').value = stu ? (stu['Mobile Number']||'') : '';
+    $('sOther').value = stu ? (stu['Other Contact']||'') : '';
+    $('sEmail').value = stu ? (stu.Email||'') : '';
+    $('sStart').value = stu ? String(stu['Course Starting Date']||'').slice(0,10) : today;
+    $('sEnd').value = stu ? String(stu['Course Ending Date']||'').slice(0,10) : today;
+    $('sStatus').value = stu ? (stu['Student Status']||'Running') : 'Running';
+    $('sNid').value = stu ? (stu.NID||'') : '';
+    $('sDob').value = stu ? String(stu['Date of Birth']||'').slice(0,10) : '';
+    $('sGender').value = stu ? (stu.Gender||'Male') : 'Male';
+    $('sMarital').value = stu ? (stu['Marital Status']||'Single') : 'Single';
+    $('sReligion').value = stu ? (stu.Religion||'') : '';
+    $('sAddress').value = stu ? (stu.Address||'') : '';
+    $('sNote').value = stu ? (stu.Note||'') : '';
+    $('stuModal').classList.remove('hidden-el');
+  }
+  $('btnAddStudent').onclick = () => openStuModal(null);
+  $('stuCloseBtn').onclick = () => $('stuModal').classList.add('hidden-el');
+  $('stuCancelBtn').onclick = () => $('stuModal').classList.add('hidden-el');
+  $('stuForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if ($('sStart').value && $('sEnd').value && $('sEnd').value < $('sStart').value) {
+      return toast('Course Ending Date cannot be earlier than Starting Date.', true);
+    }
+    const record = {
+      Date: $('sDate').value, Type: 'Student',
+      'Course Category': $('sCourse').value,
+      'Student ID': $('sId').value.trim(),
+      'Student Name': $('sName').value.trim(),
+      "Father's Name": $('sFather').value.trim(),
+      "Mother's Name": $('sMother').value.trim(),
+      Address: $('sAddress').value.trim(),
+      'Mobile Number': $('sMobile').value.trim(),
+      'Other Contact': $('sOther').value.trim(),
+      Email: $('sEmail').value.trim(),
+      NID: $('sNid').value.trim(),
+      'Date of Birth': $('sDob').value,
+      'Marital Status': $('sMarital').value,
+      Religion: $('sReligion').value.trim(),
+      Gender: $('sGender').value,
+      'Course Starting Date': $('sStart').value,
+      'Course Ending Date': $('sEnd').value,
+      'Student Status': $('sStatus').value,
+      Note: $('sNote').value.trim()
+    };
+    try {
+      await api({ action: editingStudent?'updateRecord':'addRecord', token:sessionToken, sheetName:'Student Info', rowIndex:editingStudent?.rowIndex, record });
+      toast(editingStudent ? 'Student updated.' : 'Student added.');
+      $('stuModal').classList.add('hidden-el');
+      await loadData();
+    } catch (err) {
+      toast(err.message || 'Student save failed.', true);
+    }
+  };
+
+  $('txSearch').oninput = renderAll;
+  $('txFilter').onchange = renderAll;
+
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.onclick = () => {
+    const target = btn.getAttribute('data-view');
+    document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('bg-teal-50','text-teal-800'); b.classList.add('text-slate-600'); });
+    btn.classList.add('bg-teal-50','text-teal-800'); btn.classList.remove('text-slate-600');
+    ['dashboard','transactions','fees','calendar','students','courses','reports'].forEach(v => $('view-'+v).classList.toggle('hidden-el', v!==target));
+    $('pageTitle').textContent = btn.textContent;
+  });
+
+  if (gasUrl) $('savedUrlStatus').textContent = 'Web App URL saved';
+  else showConnModal(false);
+</script>
+</body>
+</html>

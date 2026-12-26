@@ -1,0 +1,6 @@
+{
+  "name": "HisabDesk — Income, Expense & Student Tracker",
+  "description": "Personal and institute finance tracker with Google Sheets Apps Script integration, BDT currency reporting, student management, invoices, attendance, and a running course calendar timeline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

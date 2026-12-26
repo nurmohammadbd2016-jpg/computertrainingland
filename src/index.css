@@ -1,0 +1,110 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Dashboard mockup gradient cards */
+.kpi-card-green {
+  background: linear-gradient(135deg, #6CE07E 0%, #44C767 100%);
+  box-shadow: 0 10px 24px -10px rgba(68, 199, 103, 0.55);
+}
+.kpi-card-blue {
+  background: linear-gradient(135deg, #A3ACFF 0%, #7F8CFA 100%);
+  box-shadow: 0 10px 24px -10px rgba(127, 140, 250, 0.55);
+}
+.kpi-card-pink {
+  background: linear-gradient(135deg, #FF8AD4 0%, #FF61B6 100%);
+  box-shadow: 0 10px 24px -10px rgba(255, 97, 182, 0.5);
+}
+.kpi-card-orange {
+  background: linear-gradient(135deg, #FFC38B 0%, #FF965A 100%);
+  box-shadow: 0 10px 24px -10px rgba(255, 150, 90, 0.55);
+}
+
+.sidebar-sky {
+  background: linear-gradient(180deg, #47AEFF 0%, #2487F6 100%);
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+  }
+  .print-sheet-borderless {
+    border: none !important;
+    padding: 0 !important;
+  }
+  .ctl-confetti-piece {
+    display: none !important;
+  }
+}
+
+@keyframes ctl-confetti-fall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--ctl-drift, 40px), 105vh, 0) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+.ctl-confetti-piece {
+  position: fixed;
+  top: -20px;
+  pointer-events: none;
+  z-index: 60;
+  will-change: transform, opacity;
+  animation-name: ctl-confetti-fall;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-fill-mode: forwards;
+}
+
