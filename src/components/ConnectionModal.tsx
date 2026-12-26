@@ -5,6 +5,8 @@ import {
   Loader2,
   CheckCircle2,
   FileCode2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { isValidGasUrl } from '../utils/format';
 import { pingGas } from '../services/gasApi';
@@ -29,11 +31,13 @@ export function ConnectionModal({
   const [error, setError] = useState('');
   const [testing, setTesting] = useState(false);
   const [testOk, setTestOk] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     setUrl(initialUrl);
     setError('');
     setTestOk(false);
+    setCopiedLink(false);
   }, [initialUrl, open]);
 
   if (!open) return null;
@@ -126,10 +130,36 @@ export function ConnectionModal({
               autoFocus
             />
             <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Deploy <span className="font-mono text-slate-700 dark:text-slate-300">Code.gs</span> in your Sheet as a Web app with{' '}
+              Deploy <span className="font-mono text-slate-700 dark:text-slate-300">Code.gs</span> as a Web app with{' '}
               <strong className="font-medium text-slate-700 dark:text-slate-200">Execute as: Me</strong> and{' '}
               <strong className="font-medium text-slate-700 dark:text-slate-200">Who has access: Anyone</strong>.
+              When updating later, use{' '}
+              <strong className="font-medium text-slate-700 dark:text-slate-200">
+                Deploy → Manage deployments → Edit → New version
+              </strong>{' '}
+              so this link never changes.
             </p>
+            {url.trim() && isValidGasUrl(url.trim()) && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                  Share a one-click auto-connect link with students or teachers so they are never asked for this URL.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const shareUrl = `${window.location.origin}/?gasUrl=${encodeURIComponent(url.trim())}`;
+                    void navigator.clipboard?.writeText(shareUrl).then(() => {
+                      setCopiedLink(true);
+                      window.setTimeout(() => setCopiedLink(false), 2000);
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 shrink-0 whitespace-nowrap"
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedLink ? 'Copied' : 'Copy Link'}
+                </button>
+              </div>
+            )}
           </div>
 
           {error && (

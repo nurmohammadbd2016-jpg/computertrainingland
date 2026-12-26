@@ -9,7 +9,11 @@ import type {
   UserRole,
   WorkspaceData,
 } from '../types';
-import { formatPlainTextPhone, normalizeTimeHHMM } from '../utils/format';
+import {
+  formatPlainTextPhone,
+  isValidGasUrl,
+  normalizeTimeHHMM,
+} from '../utils/format';
 
 const PLAIN_TEXT_KEYS = [
   'Mobile Number',
@@ -199,13 +203,95 @@ function normalizeGovtRegRows(rows: unknown): WorkspaceData['govtreg'] {
 }
 
 const GAS_URL_STORAGE_KEY = 'hisabdesk_gas_webapp_url';
+const GAS_DEFAULT_TRACK_KEY = 'hisabdesk_gas_default_url';
 
-export function getSavedGasUrl(): string {
+function readEnvGasUrl(): string {
   try {
-    return localStorage.getItem(GAS_URL_STORAGE_KEY) || '';
+    const raw = (import.meta.env?.VITE_GAS_WEB_APP_URL || '').trim();
+    return raw && isValidGasUrl(raw) ? raw : '';
   } catch {
     return '';
   }
+}
+
+function applyDeployedDefaultUrl(defaultUrl: string): string {
+  const cleaned = defaultUrl.trim();
+  if (!cleaned || !isValidGasUrl(cleaned)) return getSavedGasUrl();
+  try {
+    const lastDefault = localStorage.getItem(GAS_DEFAULT_TRACK_KEY) || '';
+    const saved = localStorage.getItem(GAS_URL_STORAGE_KEY) || '';
+    // Automatically update localStorage whenever the deployed config URL changes or nothing is saved yet.
+    if (cleaned !== lastDefault || !saved) {
+      localStorage.setItem(GAS_DEFAULT_TRACK_KEY, cleaned);
+      localStorage.setItem(GAS_URL_STORAGE_KEY, cleaned);
+      return cleaned;
+    }
+    return saved;
+  } catch {
+    return cleaned;
+  }
+}
+
+export function getSavedGasUrl(): string {
+  try {
+    const saved = (localStorage.getItem(GAS_URL_STORAGE_KEY) || '').trim();
+    return saved && isValidGasUrl(saved) ? saved : '';
+  } catch {
+    return '';
+  }
+}
+
+export function getInitialGasUrl(): string {
+  // 1) Support one-click auto-connect link: ?gasUrl=https://script.google.com/macros/s/.../exec
+  try {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const paramUrl = (params.get('gasUrl') || params.get('api') || '').trim();
+      if (paramUrl && isValidGasUrl(paramUrl)) {
+        saveGasUrl(paramUrl);
+        params.delete('gasUrl');
+        params.delete('api');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+        return paramUrl;
+      }
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+
+  // 2) Check build-time env var VITE_GAS_WEB_APP_URL (auto-updates browsers on redeploy)
+  const envUrl = readEnvGasUrl();
+  if (envUrl) {
+    return applyDeployedDefaultUrl(envUrl);
+  }
+
+  // 3) Fallback to saved browser URL
+  return getSavedGasUrl();
+}
+
+export async function resolveGasUrl(): Promise<string> {
+  // Runtime config file /gas-config.json takes effect immediately on redeploy without rebuilding
+  try {
+    const res = await fetch('/gas-config.json', { cache: 'no-store' });
+    if (res.ok) {
+      const json = (await res.json()) as { webAppUrl?: unknown };
+      const cfgUrl = typeof json?.webAppUrl === 'string' ? json.webAppUrl.trim() : '';
+      if (cfgUrl && isValidGasUrl(cfgUrl)) {
+        return applyDeployedDefaultUrl(cfgUrl);
+      }
+    }
+  } catch {
+    // ignore offline / missing file errors
+  }
+
+  const envUrl = readEnvGasUrl();
+  if (envUrl) {
+    return applyDeployedDefaultUrl(envUrl);
+  }
+
+  return getSavedGasUrl();
 }
 
 export function saveGasUrl(url: string): void {
@@ -219,6 +305,7 @@ export function saveGasUrl(url: string): void {
 export function clearGasUrl(): void {
   try {
     localStorage.removeItem(GAS_URL_STORAGE_KEY);
+    localStorage.removeItem(GAS_DEFAULT_TRACK_KEY);
   } catch {
     // ignore
   }

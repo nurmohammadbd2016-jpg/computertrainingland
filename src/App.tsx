@@ -45,8 +45,9 @@ import {
   fetchAllDataFromGas,
   fetchStudentPortalDataFromGas,
   fetchTeacherPortalDataFromGas,
-  getSavedGasUrl,
+  getInitialGasUrl,
   logoutFromGas,
+  resolveGasUrl,
   runSetupSheetsInGas,
   saveAttendanceToGas,
   saveGasUrl,
@@ -180,11 +181,23 @@ export default function App() {
     }
   });
 
-  const [webAppUrl, setWebAppUrl] = useState<string>(() => getSavedGasUrl());
-  const [connectionModalOpen, setConnectionModalOpen] = useState<boolean>(
-    () => !getSavedGasUrl()
-  );
+  const [webAppUrl, setWebAppUrl] = useState<string>(() => getInitialGasUrl());
+  const [connectionModalOpen, setConnectionModalOpen] = useState<boolean>(false);
   const [showPublicSetup, setShowPublicSetup] = useState(false);
+
+  // Silently sync deployed Google Apps Script URL from /gas-config.json or env without prompting
+  useEffect(() => {
+    let active = true;
+    void resolveGasUrl().then((resolved) => {
+      if (active && resolved && resolved !== webAppUrl) {
+        setWebAppUrl(resolved);
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Session token lives strictly in memory
   const [sessionToken, setSessionToken] = useState<string>('');
