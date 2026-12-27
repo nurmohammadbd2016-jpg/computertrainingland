@@ -63,7 +63,50 @@ export interface LandingFooterColumn {
   links: LandingFooterLink[];
 }
 
-export type HeroImageStyle = 'blob' | 'card' | 'circle' | 'plain';
+export type HeroImageStyle = 'blob' | 'card' | 'circle' | 'plain' | 'none';
+
+export interface LandingPackageItem {
+  id: string;
+  title: string;
+  badge: string; // e.g. "Best Value", "Most Popular", ""
+  subtitle: string;
+  duration: string;
+  price: string;
+  oldPrice: string;
+  saveLabel: string; // e.g. "Save ৳3,000"
+  features: string[];
+  imageUrl: string;
+  featured: boolean;
+  headerColorStart?: string;
+  headerColorEnd?: string;
+  buttonColorStart?: string;
+  buttonColorEnd?: string;
+  ctaLabel: string;
+  ctaAction: 'contact' | 'login' | 'whatsapp' | 'url';
+  ctaUrl: string;
+}
+
+export interface LandingSectionStyle {
+  bgColor: string; // hex e.g. "#FFFFFF", "" = default
+  bgGradientEnd?: string; // optional gradient end hex
+  textColor: string; // hex e.g. "#0F172A", "" = default/auto
+}
+
+export interface LandingSectionStyles {
+  header: LandingSectionStyle;
+  hero: LandingSectionStyle;
+  partners: LandingSectionStyle;
+  search: LandingSectionStyle;
+  features: LandingSectionStyle;
+  courses: LandingSectionStyle;
+  packages: LandingSectionStyle;
+  banner: LandingSectionStyle;
+  testimonials: LandingSectionStyle;
+  newsletter: LandingSectionStyle;
+  certVerify: LandingSectionStyle;
+  contactPage: LandingSectionStyle;
+  footer: LandingSectionStyle;
+}
 
 export interface LandingBnOverrides {
   brandName?: string;
@@ -153,6 +196,16 @@ export interface LandingPageConfig {
   coursesViewAllLabel: string;
   courses: LandingCourseItem[];
 
+  // Package Offers
+  showPackages: boolean;
+  packagesTitle: string;
+  packagesSubtitle: string;
+  packagesHoverZoom: boolean;
+  packages: LandingPackageItem[];
+
+  // Section Background & Font Colors
+  sectionStyles: LandingSectionStyles;
+
   // Instructor / Admission CTA Banner
   showBanner: boolean;
   bannerTitle: string;
@@ -186,6 +239,18 @@ export interface LandingPageConfig {
   certVerifyShowGrade: boolean;
   certVerifyShowDates: boolean;
   certVerifyShowPhoto: boolean;
+
+  // Dedicated Contact CTL Page (linked from Contact & Enroll buttons)
+  contactPageEnabled: boolean;
+  contactPageTitle: string;
+  contactPageSubtitle: string;
+  contactPageAddress: string;
+  contactPageHours: string;
+  contactPageEmail: string;
+  contactPagePhones: string[];
+  contactPageMapUrl: string;
+  contactPageNote: string;
+  contactPageShowInquiryBanner: boolean;
 
   // Footer
   footerDescription: string;
@@ -364,6 +429,108 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     },
   ],
 
+  showPackages: true,
+  packagesTitle: 'Special Package Offers',
+  packagesSubtitle:
+    'Combine multiple courses in one value bundle and save more on your training fee with individual verified certificates for every completed course.',
+  packagesHoverZoom: true,
+  packages: [
+    {
+      id: 'pkg-starter',
+      title: 'BASIC',
+      badge: 'Starter',
+      subtitle: 'Office Starter Package · MS Office Basics',
+      duration: '3 Months',
+      price: '৳3,500',
+      oldPrice: '৳4,500',
+      saveLabel: 'Save ৳1,000',
+      features: [
+        'MS Word, Excel, PowerPoint & Access',
+        'Bangla & English Typing Practice',
+        'Internet, Email & Printing Skills',
+        'x: Graphic Design Masterclass',
+        'x: Freelancing Portfolio Setup',
+      ],
+      imageUrl: '',
+      featured: false,
+      headerColorStart: '#00B4DB',
+      headerColorEnd: '#0052D4',
+      buttonColorStart: '#FF8A00',
+      buttonColorEnd: '#E52E04',
+      ctaLabel: 'ENROLL',
+      ctaAction: 'contact',
+      ctaUrl: '',
+    },
+    {
+      id: 'pkg-combo',
+      title: 'STANDARD',
+      badge: 'Most Popular',
+      subtitle: 'Complete Career Combo · Most Popular',
+      duration: '6 Months',
+      price: '৳7,500',
+      oldPrice: '৳10,500',
+      saveLabel: 'Save ৳3,000',
+      features: [
+        'Govt & Non-Govt MS Office Application',
+        'Graphic Design (Photoshop & Illustrator)',
+        'Real Lab Portfolio & Exam Preparation',
+        'Individual Verified Certificates',
+        'x: Live Client Project Mentorship',
+      ],
+      imageUrl: '',
+      featured: true,
+      headerColorStart: '#FF8A00',
+      headerColorEnd: '#E52E04',
+      buttonColorStart: '#FF8A00',
+      buttonColorEnd: '#E52E04',
+      ctaLabel: 'ENROLL',
+      ctaAction: 'contact',
+      ctaUrl: '',
+    },
+    {
+      id: 'pkg-freelance',
+      title: 'PRO',
+      badge: 'Best Value',
+      subtitle: 'Digital Freelancer Pack · Complete Career',
+      duration: '6 Months',
+      price: '৳8,500',
+      oldPrice: '৳12,000',
+      saveLabel: 'Save ৳3,500',
+      features: [
+        'Graphic Design Masterclass',
+        'Digital Marketing & Social Media Ads',
+        'Basic Web Design & Portfolio Setup',
+        'Individual Verified Certificates',
+        'Live Client Project Mentorship',
+      ],
+      imageUrl: '',
+      featured: false,
+      headerColorStart: '#C84B9E',
+      headerColorEnd: '#6A0572',
+      buttonColorStart: '#FF8A00',
+      buttonColorEnd: '#E52E04',
+      ctaLabel: 'ENROLL',
+      ctaAction: 'contact',
+      ctaUrl: '',
+    },
+  ],
+
+  sectionStyles: {
+    header: { bgColor: '', textColor: '' },
+    hero: { bgColor: '', bgGradientEnd: '', textColor: '' },
+    partners: { bgColor: '', textColor: '' },
+    search: { bgColor: '', textColor: '' },
+    features: { bgColor: '', textColor: '' },
+    courses: { bgColor: '', textColor: '' },
+    packages: { bgColor: '', textColor: '' },
+    banner: { bgColor: '', bgGradientEnd: '', textColor: '' },
+    testimonials: { bgColor: '', textColor: '' },
+    newsletter: { bgColor: '', textColor: '' },
+    certVerify: { bgColor: '', textColor: '' },
+    contactPage: { bgColor: '', textColor: '' },
+    footer: { bgColor: '', textColor: '' },
+  },
+
   showBanner: true,
   bannerTitle: 'Ready to Start Your Next Course?',
   bannerSubtitle:
@@ -424,6 +591,19 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   certVerifyShowGrade: true,
   certVerifyShowDates: true,
   certVerifyShowPhoto: true,
+
+  contactPageEnabled: true,
+  contactPageTitle: 'Computer Training Land',
+  contactPageSubtitle: 'Skill Development & IT Training Institute · Dinajpur',
+  contactPageAddress:
+    'ঠিকানা: নিমনগর ফুলবাড়ী বাস স্ট্যান্ড (ডাচ্ বাংলা ব্যাংক এটিএম বুথের পিছনে), সদর, দিনাজপুর।',
+  contactPageHours: 'Saturday – Thursday · 9:00 AM – 8:00 PM',
+  contactPageEmail: 'nurmohammadbd2016@gmail.com',
+  contactPagePhones: ['01762794404', '01521551330'],
+  contactPageMapUrl: '',
+  contactPageNote:
+    'For admission, batch timing, or package enrollment details, call us directly or send a message on WhatsApp.',
+  contactPageShowInquiryBanner: true,
 
   footerDescription:
     'Practical computer education, government-registered training, and verified skill certification in Dinajpur.',
@@ -622,7 +802,8 @@ export function normalizeLandingConfig(raw: unknown): LandingPageConfig {
     heroImageStyle:
       obj.heroImageStyle === 'card' ||
       obj.heroImageStyle === 'circle' ||
-      obj.heroImageStyle === 'plain'
+      obj.heroImageStyle === 'plain' ||
+      obj.heroImageStyle === 'none'
         ? obj.heroImageStyle
         : 'blob',
     heroImageFit: obj.heroImageFit === 'cover' ? 'cover' : 'contain',
@@ -641,6 +822,64 @@ export function normalizeLandingConfig(raw: unknown): LandingPageConfig {
       : DEFAULT_LANDING_CONFIG.categories,
     features: Array.isArray(obj.features) ? obj.features : DEFAULT_LANDING_CONFIG.features,
     courses: Array.isArray(obj.courses) ? obj.courses : DEFAULT_LANDING_CONFIG.courses,
+    showPackages:
+      typeof obj.showPackages === 'boolean' ? obj.showPackages : true,
+    packagesHoverZoom:
+      typeof obj.packagesHoverZoom === 'boolean' ? obj.packagesHoverZoom : true,
+    packages: Array.isArray(obj.packages)
+      ? obj.packages.map((p, idx) => ({
+          id: typeof p?.id === 'string' && p.id ? p.id : `pkg-${idx + 1}`,
+          title: String(p?.title || 'Package Offer'),
+          badge: String(p?.badge || ''),
+          subtitle: String(p?.subtitle || ''),
+          duration: String(p?.duration || ''),
+          price: String(p?.price || ''),
+          oldPrice: String(p?.oldPrice || ''),
+          saveLabel: String(p?.saveLabel || ''),
+          features: Array.isArray(p?.features) ? p.features.map((f) => String(f || '')) : [],
+          imageUrl: String(p?.imageUrl || ''),
+          featured: Boolean(p?.featured),
+          headerColorStart: typeof p?.headerColorStart === 'string' ? p.headerColorStart : '',
+          headerColorEnd: typeof p?.headerColorEnd === 'string' ? p.headerColorEnd : '',
+          buttonColorStart: typeof p?.buttonColorStart === 'string' ? p.buttonColorStart : '',
+          buttonColorEnd: typeof p?.buttonColorEnd === 'string' ? p.buttonColorEnd : '',
+          ctaLabel: String(p?.ctaLabel || 'ENROLL'),
+          ctaAction:
+            p?.ctaAction === 'login' || p?.ctaAction === 'whatsapp' || p?.ctaAction === 'url'
+              ? p.ctaAction
+              : 'contact',
+          ctaUrl: String(p?.ctaUrl || ''),
+        }))
+      : DEFAULT_LANDING_CONFIG.packages,
+    sectionStyles: {
+      ...DEFAULT_LANDING_CONFIG.sectionStyles,
+      ...(obj.sectionStyles && typeof obj.sectionStyles === 'object'
+        ? Object.keys(DEFAULT_LANDING_CONFIG.sectionStyles).reduce(
+            (acc, key) => {
+              const k = key as keyof LandingSectionStyles;
+              const incoming = (obj.sectionStyles as Partial<LandingSectionStyles>)[k];
+              if (incoming && typeof incoming === 'object') {
+                acc[k] = {
+                  bgColor: typeof incoming.bgColor === 'string' ? incoming.bgColor : '',
+                  ...(k === 'hero' || k === 'banner'
+                    ? {
+                        bgGradientEnd:
+                          typeof incoming.bgGradientEnd === 'string'
+                            ? incoming.bgGradientEnd
+                            : '',
+                      }
+                    : {}),
+                  textColor: typeof incoming.textColor === 'string' ? incoming.textColor : '',
+                };
+              } else {
+                acc[k] = { ...DEFAULT_LANDING_CONFIG.sectionStyles[k] };
+              }
+              return acc;
+            },
+            {} as LandingSectionStyles
+          )
+        : {}),
+    },
     testimonials: Array.isArray(obj.testimonials)
       ? obj.testimonials
       : DEFAULT_LANDING_CONFIG.testimonials,
@@ -654,6 +893,41 @@ export function normalizeLandingConfig(raw: unknown): LandingPageConfig {
       typeof obj.certVerifyShowDates === 'boolean' ? obj.certVerifyShowDates : true,
     certVerifyShowPhoto:
       typeof obj.certVerifyShowPhoto === 'boolean' ? obj.certVerifyShowPhoto : true,
+    contactPageEnabled:
+      typeof obj.contactPageEnabled === 'boolean' ? obj.contactPageEnabled : true,
+    contactPageTitle:
+      typeof obj.contactPageTitle === 'string' && obj.contactPageTitle.trim()
+        ? obj.contactPageTitle
+        : DEFAULT_LANDING_CONFIG.contactPageTitle,
+    contactPageSubtitle:
+      typeof obj.contactPageSubtitle === 'string'
+        ? obj.contactPageSubtitle
+        : DEFAULT_LANDING_CONFIG.contactPageSubtitle,
+    contactPageAddress:
+      typeof obj.contactPageAddress === 'string'
+        ? obj.contactPageAddress
+        : DEFAULT_LANDING_CONFIG.contactPageAddress,
+    contactPageHours:
+      typeof obj.contactPageHours === 'string'
+        ? obj.contactPageHours
+        : DEFAULT_LANDING_CONFIG.contactPageHours,
+    contactPageEmail:
+      typeof obj.contactPageEmail === 'string'
+        ? obj.contactPageEmail
+        : DEFAULT_LANDING_CONFIG.contactPageEmail,
+    contactPagePhones: Array.isArray(obj.contactPagePhones)
+      ? obj.contactPagePhones.map((p) => String(p || '').trim()).filter(Boolean)
+      : DEFAULT_LANDING_CONFIG.contactPagePhones,
+    contactPageMapUrl:
+      typeof obj.contactPageMapUrl === 'string' ? obj.contactPageMapUrl : '',
+    contactPageNote:
+      typeof obj.contactPageNote === 'string'
+        ? obj.contactPageNote
+        : DEFAULT_LANDING_CONFIG.contactPageNote,
+    contactPageShowInquiryBanner:
+      typeof obj.contactPageShowInquiryBanner === 'boolean'
+        ? obj.contactPageShowInquiryBanner
+        : true,
     footerColumns: Array.isArray(obj.footerColumns)
       ? obj.footerColumns
       : DEFAULT_LANDING_CONFIG.footerColumns,

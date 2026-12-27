@@ -12,13 +12,15 @@ export const RECEIPT_CONTACT_BN =
   '📞 বিস্তারিত জানতে: 01762794404, 01521551330 (WhatsApp)';
 
 /**
- * Resizes and compresses an uploaded image file to a small JPEG Data URL
- * so it safely fits inside a single Google Sheet cell (well below 50k chars).
+ * Resizes and compresses an uploaded image file to a Data URL.
+ * By default outputs compact JPEG (safe for Google Sheet cells);
+ * pass preserveAlpha=true to keep transparent PNG/WebP backgrounds intact.
  */
 export function compressImageToDataUrl(
   file: File,
   maxSize = 180,
-  quality = 0.72
+  quality = 0.72,
+  preserveAlpha = false
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
@@ -40,6 +42,20 @@ export function compressImageToDataUrl(
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           reject(new Error('Canvas context unavailable.'));
+          return;
+        }
+        const keepTransparent =
+          preserveAlpha && (file.type === 'image/png' || file.type === 'image/webp');
+        if (keepTransparent) {
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          // Prefer WebP for compact alpha output; fall back to PNG if needed.
+          const webpUrl = canvas.toDataURL('image/webp', Math.max(0.75, quality));
+          if (webpUrl.startsWith('data:image/webp') && webpUrl.length <= 260000) {
+            resolve(webpUrl);
+            return;
+          }
+          resolve(canvas.toDataURL('image/png'));
           return;
         }
         ctx.fillStyle = '#ffffff';

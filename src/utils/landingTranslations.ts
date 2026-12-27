@@ -69,6 +69,30 @@ const DEFAULT_BN_STRINGS: Record<string, string> = {
   '3 Months': '৩ মাস',
   '4 Months': '৪ মাস',
   '2 Months': '২ মাস',
+  '6 Months': '৬ মাস',
+
+  [DEFAULT_LANDING_CONFIG.packagesTitle]: 'বিশেষ প্যাকেজ অফার',
+  [DEFAULT_LANDING_CONFIG.packagesSubtitle]:
+    'একাধিক কোর্স একসাথে প্যাকেজ হিসেবে ভর্তি হয়ে বিশেষ ছাড় পান এবং প্রতিটি সম্পন্ন কোর্সের জন্য আলাদা যাচাইযোগ্য সার্টিফিকেট অর্জন করুন।',
+  'Packages': 'প্যাকেজ',
+  'Starter': 'স্টার্টার',
+  'Most Popular': 'সবচেয়ে জনপ্রিয়',
+  'Best Value': 'সেরা ভ্যালু',
+  'Office Starter Package': 'অফিস স্টার্টার প্যাকেজ',
+  'Complete Career Combo': 'কমপ্লিট ক্যারিয়ার কম্বো',
+  'Digital Freelancer Pack': 'ডিজিটাল ফ্রিল্যান্সার প্যাক',
+  'BASIC': 'বেসিক',
+  'STANDARD': 'স্ট্যান্ডার্ড',
+  'PRO': 'প্রো',
+  'ENROLL': 'ভর্তি হোন',
+  'Office Starter Package · MS Office Basics': 'অফিস স্টার্টার প্যাকেজ · এমএস অফিস বেসিক',
+  'Complete Career Combo · Most Popular': 'কমপ্লিট ক্যারিয়ার কম্বো · সবচেয়ে জনপ্রিয়',
+  'Digital Freelancer Pack · Complete Career': 'ডিজিটাল ফ্রিল্যান্সার প্যাক · সম্পূর্ণ ক্যারিয়ার',
+  'Book This Package': 'প্যাকেজটি বুক করুন',
+  'Claim Offer Now': 'অফারটি নিন',
+  'Save ৳1,000': '৳১,০০০ সাশ্রয়',
+  'Save ৳3,000': '৳৩,০০০ সাশ্রয়',
+  'Save ৳3,500': '৳৩,৫০০ সাশ্রয়',
 
   [DEFAULT_LANDING_CONFIG.bannerTitle]: 'আপনার পরবর্তী কোর্স শুরু করতে প্রস্তুত?',
   [DEFAULT_LANDING_CONFIG.bannerSubtitle]:
@@ -102,6 +126,12 @@ const DEFAULT_BN_STRINGS: Record<string, string> = {
   'Teacher Portal': 'শিক্ষক পোর্টাল',
   'Admin Login': 'অ্যাডমিন লগইন',
   'Admission Updates': 'ভর্তি আপডেট',
+  [DEFAULT_LANDING_CONFIG.contactPageSubtitle]:
+    'দক্ষতা উন্নয়ন ও আইটি প্রশিক্ষণ প্রতিষ্ঠান · দিনাজপুর',
+  [DEFAULT_LANDING_CONFIG.contactPageHours]:
+    'শনিবার – বৃহস্পতিবার · সকাল ৯:০০ – রাত ৮:০০',
+  [DEFAULT_LANDING_CONFIG.contactPageNote]:
+    'ভর্তি, ব্যাচের সময়সূচি অথবা প্যাকেজ অফার সম্পর্কে জানতে সরাসরি কল করুন অথবা হোয়াটসঅ্যাপে মেসেজ পাঠান।',
 };
 
 export function trLanding(text: string, lang: Lang): string {
@@ -144,6 +174,18 @@ export function uiLabel(
     | 'coursesWord'
     | 'invalidEmail'
     | 'disabledByAdmin'
+    | 'backToHome'
+    | 'callNow'
+    | 'officeHours'
+    | 'emailUs'
+    | 'openMap'
+    | 'contactCtl'
+    | 'enrollNowShort'
+    | 'enrollmentInquiry'
+    | 'enrollViaWhatsapp'
+    | 'sendEmailInquiry'
+    | 'packageLabel'
+    | 'courseLabel'
 ): string {
   const dict: Record<string, { en: string; bn: string }> = {
     details: { en: 'Details', bn: 'বিস্তারিত' },
@@ -195,6 +237,18 @@ export function uiLabel(
       en: 'Online certificate verification is currently disabled by Admin.',
       bn: 'অনলাইন সার্টিফিকেট যাচাই বর্তমানে অ্যাডমিন কর্তৃক বন্ধ রয়েছে।',
     },
+    backToHome: { en: 'Back to Home', bn: 'হোম পেজে ফিরুন' },
+    callNow: { en: 'Call Now', bn: 'কল করুন' },
+    officeHours: { en: 'Office Hours', bn: 'অফিস সময়' },
+    emailUs: { en: 'Email', bn: 'ইমেইল' },
+    openMap: { en: 'Open in Google Maps', bn: 'গুগল ম্যাপে দেখুন' },
+    contactCtl: { en: 'Contact CTL', bn: 'যোগাযোগ করুন' },
+    enrollNowShort: { en: 'Enroll', bn: 'ভর্তি হোন' },
+    enrollmentInquiry: { en: 'Enrollment Inquiry', bn: 'ভর্তি সংক্রান্ত তথ্য' },
+    enrollViaWhatsapp: { en: 'Enroll on WhatsApp', bn: 'হোয়াটসঅ্যাপে ভর্তি' },
+    sendEmailInquiry: { en: 'Send Email', bn: 'ইমেইল পাঠান' },
+    packageLabel: { en: 'Package Offer', bn: 'প্যাকেজ অফার' },
+    courseLabel: { en: 'Course', bn: 'কোর্স' },
   };
   const entry = dict[key];
   return entry ? entry[lang] : key;
@@ -237,6 +291,17 @@ export function getTranslatedConfig(config: LandingPageConfig, lang: Lang): Land
       tag: trLanding(c.tag, lang),
       duration: trLanding(c.duration, lang),
     })),
+    packagesTitle: trLanding(config.packagesTitle, lang),
+    packagesSubtitle: trLanding(config.packagesSubtitle, lang),
+    packages: config.packages.map((p) => ({
+      ...p,
+      title: trLanding(p.title, lang),
+      subtitle: trLanding(p.subtitle, lang),
+      badge: trLanding(p.badge, lang),
+      duration: trLanding(p.duration, lang),
+      saveLabel: trLanding(p.saveLabel, lang),
+      ctaLabel: trLanding(p.ctaLabel, lang),
+    })),
     bannerTitle: trLanding(config.bannerTitle, lang),
     bannerSubtitle: trLanding(config.bannerSubtitle, lang),
     bannerCtaLabel: trLanding(config.bannerCtaLabel, lang),
@@ -251,6 +316,10 @@ export function getTranslatedConfig(config: LandingPageConfig, lang: Lang): Land
     certVerifyPlaceholder: trLanding(config.certVerifyPlaceholder, lang),
     certVerifyStudentIdPlaceholder: trLanding(config.certVerifyStudentIdPlaceholder, lang),
     certVerifyButtonLabel: trLanding(config.certVerifyButtonLabel, lang),
+    contactPageTitle: trLanding(config.contactPageTitle, lang),
+    contactPageSubtitle: trLanding(config.contactPageSubtitle, lang),
+    contactPageHours: trLanding(config.contactPageHours, lang),
+    contactPageNote: trLanding(config.contactPageNote, lang),
     footerDescription: trLanding(config.footerDescription, lang),
     footerColumns: config.footerColumns.map((col) => ({
       ...col,

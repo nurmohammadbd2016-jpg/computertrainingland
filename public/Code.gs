@@ -39,7 +39,7 @@ const SESSION_TTL_SECONDS = 21600; // 6 hours
 const DATA_CACHE_TTL_SECONDS = 300; // 5 minutes (invalidated instantly on any write)
 const CACHE_CHUNK_SIZE = 85000; // safely below CacheService 100KB per-key limit
 const CACHE_MAX_CHUNKS = 8; // up to ~680KB cached payload
-const API_VERSION = '2026-12-26-ctl-v11';
+const API_VERSION = '2026-12-26-ctl-v12';
 
 // Per-execution in-memory caches (avoid repeated RPC calls inside one request)
 let _execSpreadsheet = null;
@@ -3855,8 +3855,7 @@ function handleVerifyCertificate_(rawCertNo, rawStudentId) {
   const targetCert = certQuery.toLowerCase();
   const ss = getSpreadsheet_();
   const tz = getTimezone_();
-  const snap = getCachedSnapshot_(ss, tz, false);
-  const students = snap.students || [];
+  const students = readTabRows_(ss, TABS.STUDENT, tz);
 
   let matchedResult = null;
   let matchedLocked = false;
@@ -3871,23 +3870,37 @@ function handleVerifyCertificate_(rawCertNo, rawStudentId) {
     const isLocked = !isNoFlag_(stu['Certificate Locked']);
     let hit = null;
 
+    // Helper matching frontend buildDefaultCertNoForCourse
+    const endDateRaw = String(stu['Course Ending Date'] || '').trim();
+    const yearMatch = endDateRaw.match(/^(\d{4})/);
+    const certYear = yearMatch ? yearMatch[1] : String(Utilities.formatDate(new Date(), tz, 'yyyy'));
+    const idPart = stuId.replace(/[^A-Za-z0-9]/g, '').slice(-4);
+    const defaultSeq = idPart || String(i + 1).padStart(3, '0');
+    const savedBase = String(stu['Certificate No'] || '').trim();
+    const defaultBase = savedBase || ('CTL-' + certYear + '-' + defaultSeq);
+
     // 1. Check multi-course Certificate Courses JSON first
     const rawJson = String(stu['Certificate Courses JSON'] || '').trim();
     if (rawJson) {
       try {
         const list = JSON.parse(rawJson);
         if (Array.isArray(list)) {
+          const firstEntryCert =
+            list[0] && String(list[0].certNo || list[0].certificateNo || '').trim();
+          const effectiveBase = firstEntryCert || defaultBase;
           for (let j = 0; j < list.length; j++) {
             const entry = list[j] || {};
-            const entryCert = String(entry.certNo || entry.certificateNo || '').trim().toLowerCase();
-            if (entryCert && entryCert === targetCert) {
+            const explicitCert = String(entry.certNo || entry.certificateNo || '').trim();
+            const computedCert =
+              explicitCert || (j <= 0 ? effectiveBase : effectiveBase + '-' + (j + 1));
+            if (computedCert && computedCert.toLowerCase() === targetCert) {
               hit = {
-                course: String(entry.course || stu['Course Category'] || '').trim(),
-                certNo: String(entry.certNo || entry.certificateNo || '').trim(),
-                issueDate: String(entry.issueDate || stu['Certificate Issue Date'] || '').trim(),
+                course: String(entry.course || entry.courseTitle || entry.name || stu['Course Category'] || '').trim(),
+                certNo: computedCert,
+                issueDate: String(entry.issueDate || stu['Certificate Issue Date'] || endDateRaw || '').trim(),
                 grade: String(entry.grade || stu['Certificate Grade'] || '').trim(),
                 startDate: String(entry.startDate || stu['Course Starting Date'] || '').trim(),
-                endDate: String(entry.endDate || stu['Course Ending Date'] || '').trim(),
+                endDate: String(entry.endDate || endDateRaw || '').trim(),
               };
               break;
             }
@@ -3898,17 +3911,16 @@ function handleVerifyCertificate_(rawCertNo, rawStudentId) {
       }
     }
 
-    // 2. Fallback to legacy single Certificate No column
+    // 2. Fallback to legacy single Certificate No column or deterministic default (e.g. CTL-2027-S469)
     if (!hit) {
-      const legacyCert = String(stu['Certificate No'] || '').trim().toLowerCase();
-      if (legacyCert && legacyCert === targetCert) {
+      if (defaultBase && defaultBase.toLowerCase() === targetCert) {
         hit = {
           course: String(stu['Course Category'] || '').trim(),
-          certNo: String(stu['Certificate No'] || '').trim(),
-          issueDate: String(stu['Certificate Issue Date'] || '').trim(),
-          grade: String(stu['Certificate Grade'] || '').trim(),
+          certNo: defaultBase,
+          issueDate: String(stu['Certificate Issue Date'] || endDateRaw || '').trim(),
+          grade: String(stu['Certificate Grade'] || 'A+').trim(),
           startDate: String(stu['Course Starting Date'] || '').trim(),
-          endDate: String(stu['Course Ending Date'] || '').trim(),
+          endDate: endDateRaw,
         };
       }
     }

@@ -24,9 +24,13 @@ import {
   type LandingFeatureItem,
   type LandingFooterColumn,
   type LandingNavLink,
+  type LandingPackageItem,
   type LandingPageConfig,
+  type LandingSectionStyle,
+  type LandingSectionStyles,
   type LandingTestimonialItem,
 } from '../utils/landingConfig';
+import { ContactPageView } from './ContactPageView';
 import { LandingPageView } from './LandingPageView';
 import { Field, inputClass } from './ui';
 
@@ -36,11 +40,124 @@ type EditorTab =
   | 'search'
   | 'features'
   | 'courses'
+  | 'packages'
   | 'banner'
   | 'testimonials'
   | 'footer'
   | 'verify'
+  | 'contact'
+  | 'colors'
   | 'preview';
+
+const SECTION_STYLE_META: Array<{
+  key: keyof LandingSectionStyles;
+  label: string;
+  supportsGradient?: boolean;
+}> = [
+  { key: 'header', label: 'Header / Top Navigation Bar' },
+  { key: 'hero', label: 'Hero Section', supportsGradient: true },
+  { key: 'partners', label: 'Skills & Partners Strip' },
+  { key: 'search', label: 'Course Search & Categories' },
+  { key: 'features', label: 'Why Choose Us Section' },
+  { key: 'courses', label: 'Popular Courses Section' },
+  { key: 'packages', label: 'Package Offers Section' },
+  { key: 'banner', label: 'Promo / Highlight Banner', supportsGradient: true },
+  { key: 'testimonials', label: 'Reviews / Testimonials' },
+  { key: 'newsletter', label: 'Contact / Batch Updates' },
+  { key: 'certVerify', label: 'Verify Certificate Section' },
+  { key: 'contactPage', label: 'Contact CTL Page' },
+  { key: 'footer', label: 'Footer' },
+];
+
+function getAutoContrastText(hex: string): string {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#0F172A';
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.58 ? '#FFFFFF' : '#0F172A';
+}
+
+const COLOR_PRESETS: Array<{
+  name: string;
+  accentColor?: string;
+  styles: Partial<LandingSectionStyles>;
+}> = [
+  {
+    name: 'Default Clean',
+    styles: {
+      header: { bgColor: '', textColor: '' },
+      hero: { bgColor: '', bgGradientEnd: '', textColor: '' },
+      partners: { bgColor: '', textColor: '' },
+      search: { bgColor: '', textColor: '' },
+      features: { bgColor: '', textColor: '' },
+      courses: { bgColor: '', textColor: '' },
+      packages: { bgColor: '', textColor: '' },
+      banner: { bgColor: '', bgGradientEnd: '', textColor: '' },
+      testimonials: { bgColor: '', textColor: '' },
+      newsletter: { bgColor: '', textColor: '' },
+      certVerify: { bgColor: '', textColor: '' },
+      footer: { bgColor: '', textColor: '' },
+    },
+  },
+  {
+    name: 'Emerald Fresh',
+    accentColor: '#059669',
+    styles: {
+      header: { bgColor: '#064E3B', textColor: '#FFFFFF' },
+      hero: { bgColor: '#ECFDF5', bgGradientEnd: '#FFFFFF', textColor: '#064E3B' },
+      partners: { bgColor: '#D1FAE5', textColor: '#065F46' },
+      packages: { bgColor: '#F0FDF4', textColor: '#064E3B' },
+      banner: { bgColor: '#059669', bgGradientEnd: '#065F46', textColor: '#FFFFFF' },
+      footer: { bgColor: '#022C22', textColor: '#ECFDF5' },
+    },
+  },
+  {
+    name: 'Royal Violet',
+    accentColor: '#5B3DF5',
+    styles: {
+      header: { bgColor: '#1E1B4B', textColor: '#FFFFFF' },
+      hero: { bgColor: '#F5F3FF', bgGradientEnd: '#EEF2FF', textColor: '#1E1B4B' },
+      packages: { bgColor: '#F5F3FF', textColor: '#1E1B4B' },
+      banner: { bgColor: '#5B3DF5', bgGradientEnd: '#312E81', textColor: '#FFFFFF' },
+      newsletter: { bgColor: '#EDE9FE', textColor: '#1E1B4B' },
+      footer: { bgColor: '#0F172A', textColor: '#E2E8F0' },
+    },
+  },
+  {
+    name: 'Midnight Navy',
+    accentColor: '#3B82F6',
+    styles: {
+      header: { bgColor: '#0F172A', textColor: '#F8FAFC' },
+      hero: { bgColor: '#0F172A', bgGradientEnd: '#1E3A8A', textColor: '#F8FAFC' },
+      partners: { bgColor: '#1E293B', textColor: '#E2E8F0' },
+      search: { bgColor: '#FFFFFF', textColor: '#0F172A' },
+      features: { bgColor: '#F8FAFC', textColor: '#0F172A' },
+      packages: { bgColor: '#EFF6FF', textColor: '#0F172A' },
+      banner: { bgColor: '#1D4ED8', bgGradientEnd: '#0F172A', textColor: '#FFFFFF' },
+      footer: { bgColor: '#020617', textColor: '#E2E8F0' },
+    },
+  },
+  {
+    name: 'Warm Cream',
+    accentColor: '#D97706',
+    styles: {
+      header: { bgColor: '#FFFBEB', textColor: '#451A03' },
+      hero: { bgColor: '#FFFBEB', bgGradientEnd: '#FEF3C7', textColor: '#451A03' },
+      packages: { bgColor: '#FFFBEB', textColor: '#451A03' },
+      banner: { bgColor: '#D97706', bgGradientEnd: '#92400E', textColor: '#FFFFFF' },
+      footer: { bgColor: '#292524', textColor: '#F5F5F4' },
+    },
+  },
+];
 
 const ACCENT_SWATCHES = [
   { name: 'Violet', value: '#5B3DF5' },
@@ -84,12 +201,14 @@ function ImageInputRow({
   onChange,
   maxSize = 640,
   placeholder = 'https://... or upload image',
+  preserveAlpha = false,
 }: {
   label: string;
   value: string;
   onChange: (next: string) => void;
   maxSize?: number;
   placeholder?: string;
+  preserveAlpha?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -99,7 +218,7 @@ function ImageInputRow({
     if (!file) return;
     setUploading(true);
     try {
-      const dataUrl = await compressImageToDataUrl(file, maxSize, 0.72);
+      const dataUrl = await compressImageToDataUrl(file, maxSize, 0.72, preserveAlpha);
       onChange(dataUrl);
     } finally {
       setUploading(false);
@@ -199,7 +318,7 @@ export function LandingPageEditorView({
       setSavedMsg(
         res.syncedToCloud
           ? 'Published to website & synced to Google Sheets cloud!'
-          : res.note || 'Saved locally on this browser. Update Code.gs v11 to sync & verify certificates across all devices.'
+          : res.note || 'Saved locally on this browser. Update Code.gs v12 to sync & verify certificates across all devices.'
       );
     } catch (err) {
       onNotify(
@@ -274,10 +393,13 @@ export function LandingPageEditorView({
     { id: 'search', label: 'Partners & Search' },
     { id: 'features', label: 'Why Us' },
     { id: 'courses', label: `Courses (${draft.courses.length})` },
+    { id: 'packages', label: `Packages (${draft.packages.length})` },
     { id: 'banner', label: 'Promo Banner' },
     { id: 'testimonials', label: `Reviews (${draft.testimonials.length})` },
     { id: 'footer', label: 'Newsletter & Footer' },
     { id: 'verify', label: 'Verify Certificate' },
+    { id: 'contact', label: 'Contact Page' },
+    { id: 'colors', label: 'Colors & Backgrounds' },
     { id: 'preview', label: 'Live Preview' },
   ];
 
@@ -663,10 +785,11 @@ export function LandingPageEditorView({
                 </div>
 
                 <ImageInputRow
-                  label="Upload Girl Photo / Custom Hero Image URL"
+                  label="Upload Girl Photo / Custom Hero Image URL (PNG transparency preserved)"
                   value={draft.heroImageUrl}
                   onChange={(heroImageUrl) => patch({ heroImageUrl })}
                   maxSize={720}
+                  preserveAlpha={true}
                 />
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
@@ -678,6 +801,7 @@ export function LandingPageEditorView({
                           { id: 'card', label: 'Framed Card' },
                           { id: 'circle', label: 'Circle Halo' },
                           { id: 'plain', label: 'Clean Plain' },
+                          { id: 'none', label: 'None (PNG)' },
                         ] as Array<{ id: HeroImageStyle; label: string }>
                       ).map((opt) => (
                         <button
@@ -685,6 +809,8 @@ export function LandingPageEditorView({
                           type="button"
                           onClick={() => patch({ heroImageStyle: opt.id })}
                           className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                            opt.id === 'none' ? 'col-span-2' : ''
+                          } ${
                             draft.heroImageStyle === opt.id
                               ? 'border-[#5B3DF5] bg-[#5B3DF5]/10 text-[#5B3DF5] dark:text-violet-300'
                               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -731,10 +857,20 @@ export function LandingPageEditorView({
                       src={draft.heroImageUrl}
                       alt="Hero preview"
                       referrerPolicy="no-referrer"
-                      className="w-16 h-16 rounded-xl object-contain bg-white border border-slate-200 dark:border-slate-700 p-1 shrink-0"
+                      className="w-16 h-16 rounded-xl object-contain border border-slate-200 dark:border-slate-700 p-1 shrink-0 bg-white"
+                      style={
+                        draft.heroImageStyle === 'none'
+                          ? {
+                              backgroundImage:
+                                'linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%)',
+                              backgroundSize: '12px 12px',
+                              backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0px',
+                            }
+                          : undefined
+                      }
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Tip: For the best seamless look with <strong>Violet Blob</strong> style, upload a portrait on a light or white background. You can also switch to <strong>Framed Card</strong> or <strong>Circle Halo</strong> for real studio/campus photos.
+                      Tip: Choose <strong>None (PNG)</strong> when uploading a transparent PNG so it displays cleanly with no background blob, glow, border, or shadow. Use <strong>Violet Blob</strong> for white-background portraits, or <strong>Framed Card / Circle Halo</strong> for studio photos.
                     </p>
                   </div>
                 )}
@@ -1743,7 +1879,7 @@ export function LandingPageEditorView({
                   </label>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  When disabled, visitors see a clear notice that online verification is temporarily turned off. Click <strong>Save &amp; Publish</strong> to sync these rules with Google Sheets (requires <code>Code.gs v11</code>).
+                  When disabled, visitors see a clear notice that online verification is temporarily turned off. Click <strong>Save &amp; Publish</strong> to sync these rules with Google Sheets (requires <code>Code.gs v12</code>).
                 </p>
               </div>
 
@@ -1823,6 +1959,784 @@ export function LandingPageEditorView({
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Private fields (phone number, parents&apos; names, fees, password, address) are never exposed by the public verification API. Locked certificates cannot be verified online.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {/* PACKAGE OFFERS */}
+          {tab === 'packages' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draft.showPackages}
+                      onChange={(e) => patch({ showPackages: e.target.checked })}
+                    />
+                    Show Package Offers Section
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draft.packagesHoverZoom !== false}
+                      onChange={(e) => patch({ packagesHoverZoom: e.target.checked })}
+                    />
+                    Enable Hover Zoom Effect on Cards
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      packages: [
+                        ...draft.packages,
+                        {
+                          id: makeId('pkg'),
+                          title: 'New Package Offer',
+                          badge: 'Special',
+                          subtitle: 'Combine courses together and save.',
+                          duration: '3 Months',
+                          price: '৳5,000',
+                          oldPrice: '৳6,500',
+                          saveLabel: 'Save ৳1,500',
+                          features: [
+                            'Course 1 Included',
+                            'Course 2 Included',
+                            'Individual Verified Certificates',
+                          ],
+                          imageUrl: '',
+                          featured: false,
+                          ctaLabel: 'Book This Package',
+                          ctaAction: 'contact',
+                          ctaUrl: '',
+                        } as LandingPackageItem,
+                      ],
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#5B3DF5] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Package
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Field label="Section Title">
+                  <input
+                    value={draft.packagesTitle}
+                    onChange={(e) => patch({ packagesTitle: e.target.value })}
+                    className={`${inputClass} py-1.5 text-sm`}
+                  />
+                </Field>
+                <Field label="Section Subtitle">
+                  <input
+                    value={draft.packagesSubtitle}
+                    onChange={(e) => patch({ packagesSubtitle: e.target.value })}
+                    className={`${inputClass} py-1.5 text-sm`}
+                  />
+                </Field>
+              </div>
+
+              <div className="space-y-4">
+                {draft.packages.map((pkg, idx) => (
+                  <div
+                    key={pkg.id}
+                    className={`rounded-xl border p-4 space-y-3 ${
+                      pkg.featured
+                        ? 'border-[#5B3DF5] bg-violet-50/30 dark:bg-violet-950/15'
+                        : 'border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        Package #{idx + 1}: {pkg.title}
+                      </p>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={pkg.featured}
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, featured: e.target.checked } : p
+                                ),
+                              })
+                            }
+                          />
+                          Highlight (Featured)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patch({
+                              packages: draft.packages.filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <input
+                        value={pkg.title}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, title: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Package Title"
+                        className={`${inputClass} sm:col-span-2 py-1.5 text-xs font-semibold`}
+                      />
+                      <input
+                        value={pkg.badge}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, badge: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Badge (e.g. Most Popular)"
+                        className={`${inputClass} py-1.5 text-xs`}
+                      />
+                      <input
+                        value={pkg.duration}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, duration: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Duration (e.g. 6 Months)"
+                        className={`${inputClass} py-1.5 text-xs`}
+                      />
+                      <input
+                        value={pkg.price}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, price: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Offer Price (e.g. ৳7,500)"
+                        className={`${inputClass} py-1.5 text-xs font-bold`}
+                      />
+                      <input
+                        value={pkg.oldPrice}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, oldPrice: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Old Price (e.g. ৳10,500)"
+                        className={`${inputClass} py-1.5 text-xs`}
+                      />
+                      <input
+                        value={pkg.saveLabel}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, saveLabel: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Savings Badge (e.g. Save ৳3,000)"
+                        className={`${inputClass} py-1.5 text-xs`}
+                      />
+                      <input
+                        value={pkg.ctaLabel}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, ctaLabel: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Button Text"
+                        className={`${inputClass} py-1.5 text-xs`}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                      <input
+                        value={pkg.subtitle}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, subtitle: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="Short description under title"
+                        className={`${inputClass} md:col-span-2 py-1.5 text-xs`}
+                      />
+                      <select
+                        value={pkg.ctaAction}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx
+                                ? { ...p, ctaAction: e.target.value as LandingPackageItem['ctaAction'] }
+                                : p
+                            ),
+                          })
+                        }
+                        className={`${inputClass} py-1.5 text-xs`}
+                      >
+                        <option value="contact">Scroll to Contact / Updates</option>
+                        <option value="whatsapp">Open WhatsApp Message</option>
+                        <option value="login">Open Login Portal</option>
+                        <option value="url">Open Custom URL</option>
+                      </select>
+                    </div>
+
+                    {pkg.ctaAction === 'url' && (
+                      <input
+                        value={pkg.ctaUrl}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, ctaUrl: e.target.value } : p
+                            ),
+                          })
+                        }
+                        placeholder="https://..."
+                        className={`${inputClass} py-1.5 text-xs font-mono`}
+                      />
+                    )}
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <Field label="Header Color 1">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={
+                              pkg.headerColorStart && /^#[0-9a-fA-F]{6}$/.test(pkg.headerColorStart)
+                                ? pkg.headerColorStart
+                                : idx === 0
+                                ? '#00B4DB'
+                                : idx === 1
+                                ? '#FF8A00'
+                                : '#C84B9E'
+                            }
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, headerColorStart: e.target.value } : p
+                                ),
+                              })
+                            }
+                            className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                          />
+                          <input
+                            value={pkg.headerColorStart || ''}
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, headerColorStart: e.target.value } : p
+                                ),
+                              })
+                            }
+                            placeholder="#00B4DB"
+                            className={`${inputClass} py-1 px-2 text-[11px] font-mono`}
+                          />
+                        </div>
+                      </Field>
+                      <Field label="Header Color 2">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={
+                              pkg.headerColorEnd && /^#[0-9a-fA-F]{6}$/.test(pkg.headerColorEnd)
+                                ? pkg.headerColorEnd
+                                : idx === 0
+                                ? '#0052D4'
+                                : idx === 1
+                                ? '#E52E04'
+                                : '#6A0572'
+                            }
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, headerColorEnd: e.target.value } : p
+                                ),
+                              })
+                            }
+                            className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                          />
+                          <input
+                            value={pkg.headerColorEnd || ''}
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, headerColorEnd: e.target.value } : p
+                                ),
+                              })
+                            }
+                            placeholder="#0052D4"
+                            className={`${inputClass} py-1 px-2 text-[11px] font-mono`}
+                          />
+                        </div>
+                      </Field>
+                      <Field label="Button Color 1">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={
+                              pkg.buttonColorStart && /^#[0-9a-fA-F]{6}$/.test(pkg.buttonColorStart)
+                                ? pkg.buttonColorStart
+                                : '#FF8A00'
+                            }
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, buttonColorStart: e.target.value } : p
+                                ),
+                              })
+                            }
+                            className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                          />
+                          <input
+                            value={pkg.buttonColorStart || ''}
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, buttonColorStart: e.target.value } : p
+                                ),
+                              })
+                            }
+                            placeholder="#FF8A00"
+                            className={`${inputClass} py-1 px-2 text-[11px] font-mono`}
+                          />
+                        </div>
+                      </Field>
+                      <Field label="Button Color 2">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={
+                              pkg.buttonColorEnd && /^#[0-9a-fA-F]{6}$/.test(pkg.buttonColorEnd)
+                                ? pkg.buttonColorEnd
+                                : '#E52E04'
+                            }
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, buttonColorEnd: e.target.value } : p
+                                ),
+                              })
+                            }
+                            className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                          />
+                          <input
+                            value={pkg.buttonColorEnd || ''}
+                            onChange={(e) =>
+                              patch({
+                                packages: draft.packages.map((p, i) =>
+                                  i === idx ? { ...p, buttonColorEnd: e.target.value } : p
+                                ),
+                              })
+                            }
+                            placeholder="#E52E04"
+                            className={`${inputClass} py-1 px-2 text-[11px] font-mono`}
+                          />
+                        </div>
+                      </Field>
+                    </div>
+
+                    <ImageInputRow
+                      label="Optional Header Photo Overlay (URL or Upload)"
+                      value={pkg.imageUrl}
+                      onChange={(imageUrl) =>
+                        patch({
+                          packages: draft.packages.map((p, i) =>
+                            i === idx ? { ...p, imageUrl } : p
+                          ),
+                        })
+                      }
+                      maxSize={560}
+                    />
+
+                    <Field label="Checklist Items (one per line — start with 'x: ' for red X, otherwise green ✓)">
+                      <textarea
+                        rows={5}
+                        value={pkg.features.join('\n')}
+                        onChange={(e) =>
+                          patch({
+                            packages: draft.packages.map((p, i) =>
+                              i === idx ? { ...p, features: e.target.value.split('\n') } : p
+                            ),
+                          })
+                        }
+                        className={`${inputClass} text-xs`}
+                      />
+                    </Field>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* COLORS & BACKGROUNDS */}
+          {tab === 'colors' && (
+            <div className="space-y-5">
+              <div className="rounded-xl border border-violet-200/80 dark:border-violet-800/60 bg-violet-50/50 dark:bg-violet-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      One-Click Color &amp; Background Themes
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Customize the background color and matching font color for the Header, Footer, Hero, and every section below. Leave a field blank to use the default theme.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {COLOR_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        const merged: LandingSectionStyles = {
+                          ...DEFAULT_LANDING_CONFIG.sectionStyles,
+                          ...draft.sectionStyles,
+                        };
+                        (Object.keys(DEFAULT_LANDING_CONFIG.sectionStyles) as Array<keyof LandingSectionStyles>).forEach(
+                          (k) => {
+                            merged[k] = preset.styles[k]
+                              ? { ...preset.styles[k] } as LandingSectionStyle
+                              : { ...DEFAULT_LANDING_CONFIG.sectionStyles[k] };
+                          }
+                        );
+                        patch({
+                          sectionStyles: merged,
+                          ...(preset.accentColor ? { accentColor: preset.accentColor } : {}),
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#5B3DF5] cursor-pointer"
+                    >
+                      {preset.accentColor && (
+                        <span
+                          className="w-3 h-3 rounded-full"
+                          style={{ backgroundColor: preset.accentColor }}
+                        />
+                      )}
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {SECTION_STYLE_META.map((sec) => {
+                  const st: LandingSectionStyle =
+                    draft.sectionStyles?.[sec.key] || { bgColor: '', textColor: '' };
+                  const updateSec = (partial: Partial<LandingSectionStyle>) => {
+                    patch({
+                      sectionStyles: {
+                        ...DEFAULT_LANDING_CONFIG.sectionStyles,
+                        ...draft.sectionStyles,
+                        [sec.key]: { ...st, ...partial },
+                      },
+                    });
+                  };
+                  const previewBg = st.bgColor
+                    ? sec.supportsGradient && st.bgGradientEnd
+                      ? `linear-gradient(120deg, ${st.bgColor} 0%, ${st.bgGradientEnd} 100%)`
+                      : st.bgColor
+                    : '#F8FAFC';
+                  const previewText = st.textColor || '#0F172A';
+
+                  return (
+                    <div
+                      key={sec.key}
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-[200px]">
+                        <span
+                          style={{ background: previewBg, color: previewText }}
+                          className="w-10 h-8 rounded-lg border border-slate-200 dark:border-slate-600 flex items-center justify-center text-[11px] font-bold shrink-0"
+                        >
+                          Aa
+                        </span>
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          {sec.label}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-slate-500">BG</span>
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(st.bgColor) ? st.bgColor : '#FFFFFF'}
+                            onChange={(e) => {
+                              const nextBg = e.target.value;
+                              updateSec({
+                                bgColor: nextBg,
+                                ...(st.textColor ? {} : { textColor: getAutoContrastText(nextBg) }),
+                              });
+                            }}
+                            className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                            aria-label={`${sec.label} background color`}
+                          />
+                          <input
+                            value={st.bgColor}
+                            onChange={(e) => updateSec({ bgColor: e.target.value })}
+                            placeholder="default"
+                            className={`${inputClass} py-1 px-2 text-[11px] font-mono w-20`}
+                          />
+                        </div>
+
+                        {sec.supportsGradient && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] text-slate-500">Grad End</span>
+                            <input
+                              type="color"
+                              value={
+                                st.bgGradientEnd && /^#[0-9a-fA-F]{6}$/.test(st.bgGradientEnd)
+                                  ? st.bgGradientEnd
+                                  : '#3730A3'
+                              }
+                              onChange={(e) => updateSec({ bgGradientEnd: e.target.value })}
+                              className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                              aria-label={`${sec.label} gradient end color`}
+                            />
+                            <input
+                              value={st.bgGradientEnd || ''}
+                              onChange={(e) => updateSec({ bgGradientEnd: e.target.value })}
+                              placeholder="optional"
+                              className={`${inputClass} py-1 px-2 text-[11px] font-mono w-20`}
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-slate-500">Font</span>
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(st.textColor) ? st.textColor : '#0F172A'}
+                            onChange={(e) => updateSec({ textColor: e.target.value })}
+                            className="w-7 h-7 rounded border border-slate-200 cursor-pointer"
+                            aria-label={`${sec.label} font color`}
+                          />
+                          <input
+                            value={st.textColor}
+                            onChange={(e) => updateSec({ textColor: e.target.value })}
+                            placeholder="auto"
+                            className={`${inputClass} py-1 px-2 text-[11px] font-mono w-20`}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (st.bgColor) {
+                              updateSec({ textColor: getAutoContrastText(st.bgColor) });
+                            }
+                          }}
+                          title="Auto-pick readable font color for background"
+                          className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          Auto Font
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSec({
+                              bgColor: '',
+                              textColor: '',
+                              ...(sec.supportsGradient ? { bgGradientEnd: '' } : {}),
+                            })
+                          }
+                          className="px-2 py-1 rounded-md text-[11px] font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* CONTACT CTL PAGE TAB */}
+          {tab === 'contact' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Contact CTL Page Settings
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Matches the Student Portal &ldquo;Contact CTL&rdquo; layout. Opens when visitors click <strong>Contact</strong> or any <strong>Enroll</strong> button.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.contactPageEnabled !== false}
+                    onChange={(e) => patch({ contactPageEnabled: e.target.checked })}
+                  />
+                  Enable dedicated Contact Page
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Field label="Page / Institute Title">
+                  <input
+                    value={draft.contactPageTitle || ''}
+                    onChange={(e) => patch({ contactPageTitle: e.target.value })}
+                    placeholder="Computer Training Land"
+                    className={`${inputClass} py-1.5 text-sm`}
+                  />
+                </Field>
+                <Field label="Subtitle">
+                  <input
+                    value={draft.contactPageSubtitle || ''}
+                    onChange={(e) => patch({ contactPageSubtitle: e.target.value })}
+                    placeholder="Skill Development & IT Training Institute · Dinajpur"
+                    className={`${inputClass} py-1.5 text-sm`}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Address">
+                <textarea
+                  rows={2}
+                  value={draft.contactPageAddress || ''}
+                  onChange={(e) => patch({ contactPageAddress: e.target.value })}
+                  className={`${inputClass} py-1.5 text-sm`}
+                />
+              </Field>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Field label="Office Hours">
+                  <input
+                    value={draft.contactPageHours || ''}
+                    onChange={(e) => patch({ contactPageHours: e.target.value })}
+                    placeholder="Saturday – Thursday · 9:00 AM – 8:00 PM"
+                    className={`${inputClass} py-1.5 text-sm`}
+                  />
+                </Field>
+                <Field label="Contact Email">
+                  <input
+                    type="email"
+                    value={draft.contactPageEmail || ''}
+                    onChange={(e) => patch({ contactPageEmail: e.target.value })}
+                    placeholder="nurmohammadbd2016@gmail.com"
+                    className={`${inputClass} py-1.5 text-sm`}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Google Maps Link (optional)">
+                <input
+                  value={draft.contactPageMapUrl || ''}
+                  onChange={(e) => patch({ contactPageMapUrl: e.target.value })}
+                  placeholder="https://maps.google.com/..."
+                  className={`${inputClass} py-1.5 text-xs font-mono`}
+                />
+              </Field>
+
+              <Field label="Phone / WhatsApp Numbers">
+                <div className="space-y-2">
+                  {(draft.contactPagePhones || []).map((num, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        value={num}
+                        onChange={(e) =>
+                          patch({
+                            contactPagePhones: (draft.contactPagePhones || []).map((p, i) =>
+                              i === idx ? e.target.value : p
+                            ),
+                          })
+                        }
+                        placeholder="01762794404"
+                        className={`${inputClass} py-1.5 text-sm font-mono flex-1`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patch({
+                            contactPagePhones: (draft.contactPagePhones || []).filter(
+                              (_, i) => i !== idx
+                            ),
+                          })
+                        }
+                        className="p-2 rounded-lg border border-red-200 dark:border-red-900/50 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                        title="Remove phone number"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        contactPagePhones: [...(draft.contactPagePhones || []), ''],
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Phone / WhatsApp Number
+                  </button>
+                </div>
+              </Field>
+
+              <Field label="Admission / Guidance Note (shown below contacts)">
+                <textarea
+                  rows={2}
+                  value={draft.contactPageNote || ''}
+                  onChange={(e) => patch({ contactPageNote: e.target.value })}
+                  className={`${inputClass} py-1.5 text-sm`}
+                />
+              </Field>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.contactPageShowInquiryBanner !== false}
+                  onChange={(e) =>
+                    patch({ contactPageShowInquiryBanner: e.target.checked })
+                  }
+                />
+                Show selected Course / Package inquiry banner when opened from an Enroll button
+              </label>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Contact Page Live Preview
+                </p>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm max-h-[540px] overflow-y-auto">
+                  <ContactPageView
+                    config={draft}
+                    darkMode={darkMode}
+                    onToggleTheme={() => undefined}
+                    onBackHome={() => undefined}
+                    onOpenLogin={() => undefined}
+                    interest={{
+                      type: 'package',
+                      title: draft.packages[1]?.title || 'STANDARD',
+                      price: draft.packages[1]?.price || '৳7,500',
+                    }}
+                    isPreview={true}
+                  />
+                </div>
               </div>
             </div>
           )}

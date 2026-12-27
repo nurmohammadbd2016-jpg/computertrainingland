@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -36,9 +36,12 @@ import {
   type LandingCategoryItem,
   type LandingCourseItem,
   type LandingFeatureItem,
+  type LandingPackageItem,
   type LandingPageConfig,
+  type LandingSectionStyle,
 } from '../utils/landingConfig';
 import { getTranslatedConfig, uiLabel } from '../utils/landingTranslations';
+import { ContactPageView, type ContactInterest } from './ContactPageView';
 
 function CategoryIcon({
   icon,
@@ -119,6 +122,36 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function isValidHex(hex?: string): boolean {
+  return !!hex && /^#[0-9a-fA-F]{3,6}$/.test(hex.trim());
+}
+
+function resolveSectionTheme(st?: LandingSectionStyle, allowGradient = false) {
+  const bg = st?.bgColor?.trim() || '';
+  const gradEnd = allowGradient ? st?.bgGradientEnd?.trim() || '' : '';
+  const txt = st?.textColor?.trim() || '';
+  const hasBg = isValidHex(bg);
+  const hasText = isValidHex(txt);
+  const style: React.CSSProperties = {};
+  if (hasBg) {
+    if (isValidHex(gradEnd)) {
+      style.background = `linear-gradient(125deg, ${bg} 0%, ${gradEnd} 100%)`;
+    } else {
+      style.backgroundColor = bg;
+    }
+  }
+  if (hasText) {
+    style.color = txt;
+  }
+  return {
+    style: hasBg || hasText ? style : undefined,
+    hasBg,
+    hasText,
+    textColor: hasText ? txt : undefined,
+    mutedColor: hasText ? hexToRgba(txt, 0.76) : undefined,
+  };
+}
+
 export function LandingPageView({
   config: rawConfig,
   darkMode,
@@ -186,6 +219,28 @@ export function LandingPageView({
   const [newsletterError, setNewsletterError] = useState('');
   const [newsletterDone, setNewsletterDone] = useState(false);
 
+  // Dedicated Contact CTL page state
+  const [activePage, setActivePage] = useState<'home' | 'contact'>(() => {
+    if (!isPreview && typeof window !== 'undefined' && window.location.hash === '#contact-page') {
+      return 'contact';
+    }
+    return 'home';
+  });
+  const [contactInterest, setContactInterest] = useState<ContactInterest | null>(null);
+
+  useEffect(() => {
+    if (isPreview) return;
+    const onHash = () => {
+      if (window.location.hash === '#contact-page') {
+        setActivePage('contact');
+      } else if (window.location.hash === '' || window.location.hash === '#top') {
+        setActivePage('home');
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [isPreview]);
+
   // Verify Certificate state
   const [verifyCertNo, setVerifyCertNo] = useState('');
   const [verifyStudentId, setVerifyStudentId] = useState('');
@@ -244,9 +299,33 @@ export function LandingPageView({
     setMobileMenuOpen(false);
   }
 
+  function openContactPage(interest?: ContactInterest | null) {
+    setContactInterest(interest || null);
+    setActivePage('contact');
+    setMobileMenuOpen(false);
+    if (!isPreview && typeof window !== 'undefined') {
+      if (window.location.hash !== '#contact-page') {
+        window.history.pushState(null, '', '#contact-page');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function closeContactPage() {
+    setActivePage('home');
+    setContactInterest(null);
+    if (!isPreview && typeof window !== 'undefined') {
+      if (window.location.hash === '#contact-page') {
+        window.history.pushState(null, '', window.location.pathname + window.location.search);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
   function triggerAction(
     action: 'courses' | 'login' | 'contact' | 'url' | string,
-    customUrl?: string
+    customUrl?: string,
+    interest?: ContactInterest | null
   ) {
     if (isPreview && action === 'login') return;
     if (action === 'login') {
@@ -257,8 +336,12 @@ export function LandingPageView({
       scrollToId('courses');
       return;
     }
-    if (action === 'contact' || action === '#contact') {
-      scrollToId('contact');
+    if (action === 'contact' || action === '#contact' || action === '#contact-page') {
+      if (config.contactPageEnabled !== false) {
+        openContactPage(interest);
+      } else {
+        scrollToId('contact');
+      }
       return;
     }
     const target = action === 'url' ? String(customUrl || '').trim() : String(action || '').trim();
@@ -345,12 +428,72 @@ export function LandingPageView({
   }
 
   const cleanWhatsapp = config.whatsappNumber.replace(/\D+/g, '');
+  const ss = config.sectionStyles || ({} as LandingPageConfig['sectionStyles']);
+  const hdrTheme = resolveSectionTheme(ss.header);
+  const heroTheme = resolveSectionTheme(ss.hero, true);
+  const partnersTheme = resolveSectionTheme(ss.partners);
+  const searchTheme = resolveSectionTheme(ss.search);
+  const featTheme = resolveSectionTheme(ss.features);
+  const coursesTheme = resolveSectionTheme(ss.courses);
+  const pkgTheme = resolveSectionTheme(ss.packages);
+  const bannerTheme = resolveSectionTheme(ss.banner, true);
+  const testTheme = resolveSectionTheme(ss.testimonials);
+  const newsTheme = resolveSectionTheme(ss.newsletter);
+  const verifyTheme = resolveSectionTheme(ss.certVerify);
+  const footerTheme = resolveSectionTheme(ss.footer);
+
+  function triggerPackageCta(pkg: LandingPackageItem) {
+    if (isPreview && pkg.ctaAction === 'login') return;
+    const pkgInterest: ContactInterest = {
+      type: 'package',
+      title: pkg.title,
+      price: pkg.price,
+    };
+    if (pkg.ctaAction === 'whatsapp') {
+      if (cleanWhatsapp) {
+        const msg = encodeURIComponent(
+          `Hello! I am interested in the ${pkg.title} (${pkg.price}).`
+        );
+        window.location.href = `https://wa.me/${cleanWhatsapp}?text=${msg}`;
+        return;
+      }
+      if (config.contactPageEnabled !== false) {
+        openContactPage(pkgInterest);
+      } else {
+        scrollToId('contact');
+      }
+      return;
+    }
+    triggerAction(pkg.ctaAction, pkg.ctaUrl, pkgInterest);
+  }
+
+  if (activePage === 'contact' && config.contactPageEnabled !== false) {
+    return (
+      <ContactPageView
+        config={config}
+        darkMode={darkMode}
+        onToggleTheme={onToggleTheme}
+        onBackHome={closeContactPage}
+        onOpenLogin={onOpenLogin}
+        interest={contactInterest}
+        onClearInterest={() => setContactInterest(null)}
+        isPreview={isPreview}
+      />
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen overflow-x-clip bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
       {/* Top Bar — Strict 3-zone contract */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-100 dark:border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <header
+        style={hdrTheme.style}
+        className={`sticky top-0 z-40 border-b transition-colors ${
+          hdrTheme.hasBg
+            ? 'border-black/10 dark:border-white/10 shadow-sm'
+            : 'bg-white/95 dark:bg-slate-950/95 backdrop-blur border-slate-100 dark:border-slate-800/80'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
           {/* Zone 1: Brand mark & single-line wordmark */}
           <a
             href="#top"
@@ -358,15 +501,20 @@ export function LandingPageView({
               e.preventDefault();
               if (!isPreview) window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 rounded-md"
+            className="flex items-center gap-2 min-w-0 md:shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 rounded-md"
           >
             <img
               src={logoSrc}
               alt={config.brandName}
               referrerPolicy="no-referrer"
-              className="w-8 h-8 object-contain rounded-md bg-white shrink-0"
+              className="w-7 h-7 sm:w-8 sm:h-8 object-contain rounded-md bg-white shrink-0"
             />
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+            <span
+              style={hdrTheme.textColor ? { color: hdrTheme.textColor } : undefined}
+              className={`font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight truncate ${
+                hdrTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+              }`}
+            >
               {config.brandName}
             </span>
           </a>
@@ -374,7 +522,10 @@ export function LandingPageView({
           {/* Zone 2: Clean single-line text nav links */}
           <nav
             aria-label="Primary"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300"
+            style={hdrTheme.mutedColor ? { color: hdrTheme.mutedColor } : undefined}
+            className={`hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium ${
+              hdrTheme.hasText ? '' : 'text-slate-600 dark:text-slate-300'
+            }`}
           >
             {config.navLinks.slice(0, 5).map((link) => (
               <a
@@ -384,7 +535,7 @@ export function LandingPageView({
                   e.preventDefault();
                   triggerAction(link.href);
                 }}
-                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+                className="hover:opacity-100 opacity-90 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0"
               >
                 {link.label}
               </a>
@@ -392,7 +543,7 @@ export function LandingPageView({
           </nav>
 
           {/* Zone 3: Language switcher + 1 primary action (Login) + mobile menu toggle */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LanguageToggle variant="light" />
             <button
               type="button"
@@ -402,7 +553,7 @@ export function LandingPageView({
                 backgroundColor: accent,
                 boxShadow: `0 6px 18px -6px ${accentShadow}`,
               }}
-              className="px-4 sm:px-5 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              className="px-3 sm:px-5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-white hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             >
               {config.loginButtonLabel || 'Login'}
             </button>
@@ -410,7 +561,12 @@ export function LandingPageView({
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="md:hidden p-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              style={hdrTheme.textColor ? { color: hdrTheme.textColor } : undefined}
+              className={`md:hidden p-1.5 sm:p-2 rounded-lg shrink-0 ${
+                hdrTheme.hasText
+                  ? 'hover:bg-black/10'
+                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -419,7 +575,14 @@ export function LandingPageView({
 
         {/* Mobile navigation drawer */}
         {mobileMenuOpen && (
-          <nav className="md:hidden border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 space-y-1">
+          <nav
+            style={hdrTheme.style}
+            className={`md:hidden border-t px-4 py-3 space-y-1 ${
+              hdrTheme.hasBg
+                ? 'border-black/10'
+                : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950'
+            }`}
+          >
             {config.navLinks.map((link) => (
               <a
                 key={link.id}
@@ -428,7 +591,12 @@ export function LandingPageView({
                   e.preventDefault();
                   triggerAction(link.href);
                 }}
-                className="block py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white"
+                style={hdrTheme.textColor ? { color: hdrTheme.textColor } : undefined}
+                className={`block py-2.5 text-sm font-medium ${
+                  hdrTheme.hasText
+                    ? 'hover:opacity-80'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
                 {link.label}
               </a>
@@ -440,26 +608,39 @@ export function LandingPageView({
       <main id="top">
         {/* Hero Section */}
         {config.showHero && (
-          <section className="relative overflow-hidden pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
+          <section
+            style={heroTheme.style}
+            className="relative overflow-hidden pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20"
+          >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
               {/* Left Copy Column */}
               <div className="lg:col-span-6 space-y-6">
                 {config.heroKicker && (
                   <p
                     className="text-xs sm:text-sm font-semibold tracking-wide"
-                    style={{ color: accent }}
+                    style={{ color: heroTheme.textColor ? heroTheme.mutedColor : accent }}
                   >
                     {config.heroKicker}
                   </p>
                 )}
 
-                <h1 className="font-display font-extrabold tracking-tight text-slate-900 dark:text-white text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.12]">
+                <h1
+                  style={heroTheme.textColor ? { color: heroTheme.textColor } : undefined}
+                  className={`font-display font-extrabold tracking-tight text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.12] ${
+                    heroTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
                   {config.heroTitleStart}{' '}
                   <span style={{ color: accent }}>{config.heroTitleHighlight}</span>{' '}
                   {config.heroTitleEnd}
                 </h1>
 
-                <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                <p
+                  style={heroTheme.mutedColor ? { color: heroTheme.mutedColor } : undefined}
+                  className={`text-base sm:text-lg leading-relaxed max-w-xl ${
+                    heroTheme.hasText ? '' : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
                   {config.heroSubtitle}
                 </p>
 
@@ -493,7 +674,12 @@ export function LandingPageView({
                 </div>
 
                 {config.heroTrustPoints.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                  <div
+                    style={heroTheme.mutedColor ? { color: heroTheme.mutedColor } : undefined}
+                    className={`flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs sm:text-sm ${
+                      heroTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
                     {config.heroTrustPoints
                       .filter((p) => p.trim())
                       .map((point, idx) => (
@@ -509,14 +695,16 @@ export function LandingPageView({
               {/* Right Visual Showcase Column — Screenshot-inspired Blob + Animated Girl + Floating Cards */}
               <div className="lg:col-span-6 relative flex items-center justify-center pt-4 pb-6 lg:py-2">
                 <div className="relative w-full max-w-[490px] mx-auto">
-                  {/* Soft ambient radial glow behind graphic */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -inset-6 rounded-full opacity-75 dark:opacity-25 blur-3xl"
-                    style={{
-                      background: `radial-gradient(circle at 55% 45%, ${accentMid} 0%, transparent 72%)`,
-                    }}
-                  />
+                  {/* Ambient glow behind hero artwork (hidden when style is 'none') */}
+                  {heroStyle !== 'none' && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-6 rounded-full opacity-75 dark:opacity-25 blur-3xl"
+                      style={{
+                        background: `radial-gradient(circle at 55% 45%, ${accentMid} 0%, transparent 72%)`,
+                      }}
+                    />
+                  )}
 
                   {/* Decorative layered organic violet blob backdrop (matches reference screenshot) */}
                   {(heroStyle === 'blob' || heroStyle === 'circle') && (
@@ -555,18 +743,22 @@ export function LandingPageView({
                     </div>
                   )}
 
-                  {/* Decorative floating sparkle dots */}
-                  <span
-                    aria-hidden="true"
-                    className={`hidden sm:block absolute top-6 right-10 w-3.5 h-3.5 rounded-full opacity-70 ${
-                      animateHero ? 'ctl-float-alt' : ''
-                    }`}
-                    style={{ backgroundColor: accent }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="hidden sm:block absolute bottom-12 left-3 w-2.5 h-2.5 rounded-full bg-amber-400 opacity-80"
-                  />
+                  {/* Decorative floating sparkle dots (hidden when style is 'none') */}
+                  {heroStyle !== 'none' && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={`hidden sm:block absolute top-6 right-10 w-3.5 h-3.5 rounded-full opacity-70 ${
+                          animateHero ? 'ctl-float-alt' : ''
+                        }`}
+                        style={{ backgroundColor: accent }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="hidden sm:block absolute bottom-12 left-3 w-2.5 h-2.5 rounded-full bg-amber-400 opacity-80"
+                      />
+                    </>
+                  )}
 
                   {/* Main Portrait Frame according to Admin upload style */}
                   <div
@@ -575,18 +767,20 @@ export function LandingPageView({
                         ? 'rounded-3xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-xl shadow-slate-900/5'
                         : heroStyle === 'circle'
                         ? 'w-[78%] aspect-square rounded-full overflow-hidden border-[6px] border-white dark:border-slate-800 shadow-2xl shadow-indigo-500/15 bg-white'
-                        : heroStyle === 'plain'
+                        : heroStyle === 'plain' || heroStyle === 'none'
                         ? 'w-full'
                         : 'w-[90%] mx-auto'
                     }`}
                   >
                     <div
-                      className={`relative w-full overflow-hidden ${
+                      className={`relative w-full ${
                         heroStyle === 'card'
-                          ? 'aspect-[4/4.2] rounded-2xl bg-slate-50 dark:bg-slate-800'
+                          ? 'overflow-hidden aspect-[4/4.2] rounded-2xl bg-slate-50 dark:bg-slate-800'
                           : heroStyle === 'circle'
-                          ? 'w-full h-full bg-white'
-                          : 'aspect-[4/4.5]'
+                          ? 'overflow-hidden w-full h-full bg-white'
+                          : heroStyle === 'none'
+                          ? 'aspect-[4/4.5]'
+                          : 'overflow-hidden aspect-[4/4.5]'
                       }`}
                     >
                       {heroImgSrc && !brokenImages['hero'] ? (
@@ -705,9 +899,21 @@ export function LandingPageView({
 
         {/* Partners / Tools Strip */}
         {config.showPartners && config.partners.length > 0 && (
-          <section className="border-y border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 py-6">
+          <section
+            style={partnersTheme.style}
+            className={`border-y py-6 ${
+              partnersTheme.hasBg
+                ? 'border-black/10 dark:border-white/10'
+                : 'border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40'
+            }`}
+          >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
-              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              <p
+                style={partnersTheme.mutedColor ? { color: partnersTheme.mutedColor } : undefined}
+                className={`text-xs sm:text-sm font-medium whitespace-nowrap ${
+                  partnersTheme.hasText ? '' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
                 {config.partnersLabel}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
@@ -716,7 +922,10 @@ export function LandingPageView({
                   .map((partner, idx) => (
                     <span
                       key={idx}
-                      className="font-display text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300 tracking-tight"
+                      style={partnersTheme.textColor ? { color: partnersTheme.textColor } : undefined}
+                      className={`font-display text-sm sm:text-base font-bold tracking-tight ${
+                        partnersTheme.hasText ? '' : 'text-slate-600 dark:text-slate-300'
+                      }`}
                     >
                       {partner}
                     </span>
@@ -728,9 +937,14 @@ export function LandingPageView({
 
         {/* Search & Interactive Category Filters */}
         {config.showSearchSection && (
-          <section className="py-12 sm:py-16">
+          <section style={searchTheme.style} className="py-12 sm:py-16">
             <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h2
+                style={searchTheme.textColor ? { color: searchTheme.textColor } : undefined}
+                className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                  searchTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                }`}
+              >
                 {config.searchSectionTitle}
               </h2>
 
@@ -811,9 +1025,22 @@ export function LandingPageView({
 
         {/* Why Choose Us */}
         {config.showFeatures && config.features.length > 0 && (
-          <section id="why" className="py-12 sm:py-16 bg-slate-50/60 dark:bg-slate-900/30 border-y border-slate-100 dark:border-slate-800/80">
+          <section
+            id="why"
+            style={featTheme.style}
+            className={`py-12 sm:py-16 border-y ${
+              featTheme.hasBg
+                ? 'border-black/10 dark:border-white/10'
+                : 'bg-slate-50/60 dark:bg-slate-900/30 border-slate-100 dark:border-slate-800/80'
+            }`}
+          >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-center text-slate-900 dark:text-white">
+              <h2
+                style={featTheme.textColor ? { color: featTheme.textColor } : undefined}
+                className={`font-display text-2xl sm:text-3xl font-bold tracking-tight text-center ${
+                  featTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                }`}
+              >
                 {config.featuresTitle}
               </h2>
 
@@ -844,11 +1071,16 @@ export function LandingPageView({
 
         {/* Popular Courses */}
         {config.showCourses && (
-          <section id="courses" className="py-14 sm:py-20">
+          <section id="courses" style={coursesTheme.style} className="py-14 sm:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  <h2
+                    style={coursesTheme.textColor ? { color: coursesTheme.textColor } : undefined}
+                    className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                      coursesTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                    }`}
+                  >
                     {config.coursesTitle}
                   </h2>
                   {(activeCategory !== 'ALL' || searchApplied.trim()) && (
@@ -981,14 +1213,30 @@ export function LandingPageView({
                                 </span>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedCourse(course)}
-                              style={{ color: accent }}
-                              className="text-xs font-bold hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
-                            >
-                              {uiLabel(lang, 'details')}
-                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCourse(course)}
+                                style={{ color: accent }}
+                                className="text-xs font-bold hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                              >
+                                {uiLabel(lang, 'details')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  triggerAction(course.enrollHref || '#contact', undefined, {
+                                    type: 'course',
+                                    title: course.title,
+                                    price: course.price,
+                                  })
+                                }
+                                style={{ backgroundColor: accent }}
+                                className="px-2.5 py-1 rounded-md text-white text-[11px] font-bold hover:opacity-90 whitespace-nowrap cursor-pointer"
+                              >
+                                {uiLabel(lang, 'enrollNowShort')}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </article>
@@ -1000,21 +1248,278 @@ export function LandingPageView({
           </section>
         )}
 
+        {/* Special Package Offers Section — hover zoom effect */}
+        {config.showPackages && config.packages.length > 0 && (
+          <section
+            id="packages"
+            style={pkgTheme.style}
+            className={`py-14 sm:py-20 border-y ${
+              pkgTheme.hasBg
+                ? 'border-black/10 dark:border-white/10'
+                : 'border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/30'
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <div className="text-center max-w-2xl mx-auto space-y-2.5">
+                <h2
+                  style={pkgTheme.textColor ? { color: pkgTheme.textColor } : undefined}
+                  className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                    pkgTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {config.packagesTitle || 'Special Package Offers'}
+                </h2>
+                {config.packagesSubtitle && (
+                  <p
+                    style={pkgTheme.mutedColor ? { color: pkgTheme.mutedColor } : undefined}
+                    className={`text-sm sm:text-base leading-relaxed ${
+                      pkgTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {config.packagesSubtitle}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-8 items-center pt-4 pb-4">
+                {config.packages.map((pkg, idx) => {
+                  const defaultGradients = [
+                    { start: '#00B4DB', end: '#0052D4' },
+                    { start: '#FF8A00', end: '#E52E04' },
+                    { start: '#C84B9E', end: '#6A0572' },
+                  ];
+                  const fallbackGrad = defaultGradients[idx % defaultGradients.length];
+                  const hdrStart =
+                    pkg.headerColorStart && /^#[0-9a-fA-F]{3,6}$/.test(pkg.headerColorStart)
+                      ? pkg.headerColorStart
+                      : fallbackGrad.start;
+                  const hdrEnd =
+                    pkg.headerColorEnd && /^#[0-9a-fA-F]{3,6}$/.test(pkg.headerColorEnd)
+                      ? pkg.headerColorEnd
+                      : fallbackGrad.end;
+                  const btnStart =
+                    pkg.buttonColorStart && /^#[0-9a-fA-F]{3,6}$/.test(pkg.buttonColorStart)
+                      ? pkg.buttonColorStart
+                      : '#FF8A00';
+                  const btnEnd =
+                    pkg.buttonColorEnd && /^#[0-9a-fA-F]{3,6}$/.test(pkg.buttonColorEnd)
+                      ? pkg.buttonColorEnd
+                      : '#E52E04';
+                  const imgKey = `pkg-${pkg.id}-${idx}`;
+                  const hasImg = pkg.imageUrl.trim() && !brokenImages[imgKey];
+                  const zoomClass =
+                    config.packagesHoverZoom !== false
+                      ? 'transition-all duration-300 ease-out hover:scale-[1.04] hover:-translate-y-2 hover:z-20'
+                      : 'transition-shadow duration-200';
+                  const gradId = `pkg-hdr-grad-${idx}-${pkg.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+                  return (
+                    <div
+                      key={pkg.id}
+                      className={`group relative flex flex-col ${zoomClass} ${
+                        pkg.featured ? 'md:-mt-6 md:-mb-2 z-10' : 'z-0'
+                      }`}
+                    >
+                      <article
+                        className={`relative rounded-xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between border border-slate-200/70 dark:border-slate-800 ${
+                          pkg.featured
+                            ? 'shadow-[0_22px_50px_-14px_rgba(15,23,42,0.22)] dark:shadow-[0_22px_50px_-14px_rgba(0,0,0,0.65)]'
+                            : 'shadow-[0_14px_34px_-14px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_34px_-14px_rgba(0,0,0,0.5)]'
+                        }`}
+                      >
+                        {/* Curved Ribbon / Shield Gradient Header with Centered Downward Tip */}
+                        <div className={`relative w-full overflow-hidden ${pkg.featured ? 'pt-9 pb-14' : 'pt-7 pb-12'}`}>
+                          <svg
+                            viewBox="0 0 360 190"
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
+                            className="absolute inset-0 w-full h-full pointer-events-none"
+                          >
+                            <defs>
+                              <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor={hdrStart} />
+                                <stop offset="100%" stopColor={hdrEnd} />
+                              </linearGradient>
+                            </defs>
+                            {/* Soft light backdrop shadow curve just below header */}
+                            <path
+                              d="M0,0 L360,0 L360,136 C305,156 218,144 180,186 C142,144 55,156 0,136 Z"
+                              fill="rgba(15,23,42,0.08)"
+                              transform="translate(0, 4)"
+                            />
+                            {/* Main colored shield shape */}
+                            <path
+                              d="M0,0 L360,0 L360,132 C305,152 218,140 180,182 C142,140 55,152 0,132 Z"
+                              fill={`url(#${gradId})`}
+                            />
+                            {/* Glossy translucent wave overlay matching reference sheen */}
+                            <path
+                              d="M0,62 Q120,10 250,55 Q310,75 360,28 L360,108 Q255,148 160,92 Q70,40 0,115 Z"
+                              fill="rgba(255,255,255,0.12)"
+                            />
+                            <path
+                              d="M110,0 Q180,45 360,12 L360,0 Z"
+                              fill="rgba(255,255,255,0.14)"
+                            />
+                          </svg>
+
+                          {/* Optional uploaded photo subtly layered inside header */}
+                          {hasImg && (
+                            <img
+                              src={pkg.imageUrl}
+                              alt={pkg.title}
+                              referrerPolicy="no-referrer"
+                              onError={() => markBroken(imgKey)}
+                              style={{
+                                maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 90%)',
+                                WebkitMaskImage:
+                                  'linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 90%)',
+                              }}
+                              className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-55 transition-transform duration-500 group-hover:scale-105"
+                            />
+                          )}
+
+                          <div className="relative z-10 px-5 text-center text-white">
+                            <h3
+                              className={`font-display font-extrabold uppercase tracking-wide leading-tight drop-shadow-sm ${
+                                pkg.featured ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
+                              }`}
+                            >
+                              {pkg.title}
+                            </h3>
+                            {pkg.subtitle && (
+                              <p className="text-[11px] sm:text-xs font-medium text-white/90 mt-1 line-clamp-2 max-w-[260px] mx-auto">
+                                {pkg.subtitle}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Price Block */}
+                        <div className={`px-6 text-center ${pkg.featured ? 'pt-3 pb-4' : 'pt-2 pb-3'}`}>
+                          <div className="flex items-baseline justify-center gap-2 tabular-nums">
+                            <span
+                              className={`font-display font-extrabold tracking-tight text-slate-900 dark:text-white ${
+                                pkg.featured ? 'text-4xl' : 'text-3xl'
+                              }`}
+                            >
+                              {pkg.price}
+                            </span>
+                            {pkg.oldPrice && (
+                              <span className="text-sm text-slate-400 line-through font-medium">
+                                {pkg.oldPrice}
+                              </span>
+                            )}
+                          </div>
+                          {(pkg.duration || pkg.saveLabel) && (
+                            <div className="flex items-center justify-center gap-2 mt-1.5 text-[11px] font-semibold">
+                              {pkg.duration && (
+                                <span className="text-slate-500 dark:text-slate-400">
+                                  {pkg.duration}
+                                </span>
+                              )}
+                              {pkg.saveLabel && (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                  {pkg.saveLabel}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Alternating Check / Red-X Feature Rows */}
+                        {pkg.features.length > 0 && (
+                          <div className="px-5 sm:px-6 space-y-1 flex-1">
+                            {pkg.features
+                              .map((f) => f.trim())
+                              .filter(Boolean)
+                              .map((rawFeat, fIdx) => {
+                                const isExcluded = /^(x:|X:|\[x\]|\[X\]|-\s+)/.test(rawFeat);
+                                const label = rawFeat.replace(/^(x:|X:|\[x\]|\[X\]|-\s+)\s*/, '').trim();
+                                const isTinted = fIdx % 2 === 0;
+                                return (
+                                  <div
+                                    key={fIdx}
+                                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-sm text-xs sm:text-[13px] leading-snug ${
+                                      isTinted
+                                        ? 'bg-[#FDF1EB] dark:bg-slate-800/75 text-slate-700 dark:text-slate-200'
+                                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                                    }`}
+                                  >
+                                    {isExcluded ? (
+                                      <X className="w-4 h-4 shrink-0 text-red-500 stroke-[2.6]" />
+                                    ) : (
+                                      <Check className="w-4 h-4 shrink-0 text-emerald-500 stroke-[2.8]" />
+                                    )}
+                                    <span className={isExcluded ? 'opacity-70' : 'font-medium'}>
+                                      {label}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        )}
+
+                        {/* Centered Glossy Pill CTA Button */}
+                        <div className={`px-6 text-center ${pkg.featured ? 'py-7' : 'py-6'}`}>
+                          <button
+                            type="button"
+                            onClick={() => triggerPackageCta(pkg)}
+                            style={{
+                              background: `linear-gradient(180deg, ${btnStart} 0%, ${btnEnd} 100%)`,
+                              boxShadow: `0 8px 18px -6px ${hexToRgba(btnEnd, 0.55)}`,
+                            }}
+                            className="inline-flex items-center justify-center rounded-full px-10 py-2.5 text-sm font-extrabold uppercase tracking-wider text-white hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+                          >
+                            {pkg.ctaLabel || 'ENROLL'}
+                          </button>
+                        </div>
+                      </article>
+
+                      {/* Subtle studio reflection strip under each card (matches uploaded reference) */}
+                      <div
+                        aria-hidden="true"
+                        className="hidden md:block h-7 mt-2 mx-2 rounded-b-xl overflow-hidden pointer-events-none select-none opacity-25"
+                        style={{
+                          background:
+                            'linear-gradient(to bottom, rgba(148,163,184,0.35) 0%, rgba(255,255,255,0) 100%)',
+                        }}
+                      >
+                        <div className="pt-1.5 flex justify-center">
+                          <span
+                            className="w-24 h-4 rounded-full blur-[1px]"
+                            style={{
+                              background: `linear-gradient(180deg, ${btnEnd} 0%, transparent 100%)`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Instructor / Admission Highlight Banner */}
         {config.showBanner && (
           <section className="py-8 sm:py-12">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div
-                className="rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center text-white"
+                className="rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center"
                 style={{
-                  background: `linear-gradient(120deg, ${accent} 0%, #3730A3 100%)`,
+                  background: bannerTheme.hasBg
+                    ? bannerTheme.style?.background || bannerTheme.style?.backgroundColor
+                    : `linear-gradient(120deg, ${accent} 0%, #3730A3 100%)`,
+                  color: bannerTheme.textColor || '#FFFFFF',
                 }}
               >
                 <div className="md:col-span-7 p-8 sm:p-12 space-y-4">
                   <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
                     {config.bannerTitle}
                   </h2>
-                  <p className="text-sm sm:text-base text-white/85 max-w-xl leading-relaxed">
+                  <p className="text-sm sm:text-base opacity-85 max-w-xl leading-relaxed">
                     {config.bannerSubtitle}
                   </p>
                   <div className="pt-2">
@@ -1057,9 +1562,14 @@ export function LandingPageView({
 
         {/* Testimonials */}
         {config.showTestimonials && config.testimonials.length > 0 && (
-          <section id="testimonials" className="py-14 sm:py-20">
+          <section id="testimonials" style={testTheme.style} className="py-14 sm:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-center text-slate-900 dark:text-white">
+              <h2
+                style={testTheme.textColor ? { color: testTheme.textColor } : undefined}
+                className={`font-display text-2xl sm:text-3xl font-bold tracking-tight text-center ${
+                  testTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                }`}
+              >
                 {config.testimonialsTitle}
               </h2>
 
@@ -1128,14 +1638,28 @@ export function LandingPageView({
           <section
             id="contact"
             className="py-10 sm:py-12 border-t border-slate-100 dark:border-slate-800"
-            style={{ backgroundColor: darkMode ? undefined : hexToRgba(accent, 0.06) }}
+            style={
+              newsTheme.style
+                ? newsTheme.style
+                : { backgroundColor: darkMode ? undefined : hexToRgba(accent, 0.06) }
+            }
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
               <div className="space-y-1 max-w-xl">
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                <h2
+                  style={newsTheme.textColor ? { color: newsTheme.textColor } : undefined}
+                  className={`font-display text-xl sm:text-2xl font-bold ${
+                    newsTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
                   {config.newsletterTitle}
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400">
+                <p
+                  style={newsTheme.mutedColor ? { color: newsTheme.mutedColor } : undefined}
+                  className={`text-sm ${
+                    newsTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
                   {config.newsletterSubtitle}
                 </p>
               </div>
@@ -1180,7 +1704,12 @@ export function LandingPageView({
         {config.showCertVerify && (
           <section
             id="verify-certificate"
-            className="py-12 sm:py-16 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950"
+            style={verifyTheme.style}
+            className={`py-12 sm:py-16 border-t ${
+              verifyTheme.hasBg
+                ? 'border-black/10 dark:border-white/10'
+                : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950'
+            }`}
           >
             <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
               <div className="text-center space-y-2">
@@ -1190,10 +1719,20 @@ export function LandingPageView({
                 >
                   <ShieldCheck className="w-6 h-6" />
                 </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <h2
+                  style={verifyTheme.textColor ? { color: verifyTheme.textColor } : undefined}
+                  className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                    verifyTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
                   {config.certVerifyTitle || 'Verify a Certificate'}
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
+                <p
+                  style={verifyTheme.mutedColor ? { color: verifyTheme.mutedColor } : undefined}
+                  className={`text-sm max-w-xl mx-auto leading-relaxed ${
+                    verifyTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
                   {config.certVerifySubtitle}
                 </p>
               </div>
@@ -1363,7 +1902,14 @@ export function LandingPageView({
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 py-12">
+      <footer
+        style={footerTheme.style}
+        className={`border-t py-12 ${
+          footerTheme.hasBg
+            ? 'border-black/10 dark:border-white/10'
+            : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4 space-y-4">
@@ -1374,14 +1920,29 @@ export function LandingPageView({
                   referrerPolicy="no-referrer"
                   className="w-8 h-8 object-contain rounded-md bg-white"
                 />
-                <span className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                <span
+                  style={footerTheme.textColor ? { color: footerTheme.textColor } : undefined}
+                  className={`font-display text-lg font-bold ${
+                    footerTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
                   {config.brandName}
                 </span>
               </div>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs">
+              <p
+                style={footerTheme.mutedColor ? { color: footerTheme.mutedColor } : undefined}
+                className={`text-sm leading-relaxed max-w-xs ${
+                  footerTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
                 {config.footerDescription}
               </p>
-              <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+              <div
+                style={footerTheme.mutedColor ? { color: footerTheme.mutedColor } : undefined}
+                className={`space-y-1.5 text-xs ${
+                  footerTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
                 {config.footerAddress && (
                   <p className="flex items-center gap-2">
                     <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -1439,7 +2000,12 @@ export function LandingPageView({
             <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-6">
               {config.footerColumns.map((col) => (
                 <div key={col.id} className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h3
+                    style={footerTheme.textColor ? { color: footerTheme.textColor } : undefined}
+                    className={`text-sm font-bold ${
+                      footerTheme.hasText ? '' : 'text-slate-900 dark:text-white'
+                    }`}
+                  >
                     {col.title}
                   </h3>
                   <ul className="space-y-2">
@@ -1451,7 +2017,12 @@ export function LandingPageView({
                             e.preventDefault();
                             triggerAction(link.href);
                           }}
-                          className="text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                          style={footerTheme.mutedColor ? { color: footerTheme.mutedColor } : undefined}
+                          className={`text-sm transition-opacity hover:opacity-100 ${
+                            footerTheme.hasText
+                              ? ''
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
                         >
                           {link.label}
                         </a>
@@ -1463,7 +2034,14 @@ export function LandingPageView({
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <div
+            style={footerTheme.mutedColor ? { color: footerTheme.mutedColor } : undefined}
+            className={`pt-6 border-t flex flex-wrap items-center justify-between gap-3 text-xs ${
+              footerTheme.hasBg
+                ? 'border-black/10 dark:border-white/10'
+                : 'border-slate-100 dark:border-slate-800'
+            } ${footerTheme.hasText ? '' : 'text-slate-500 dark:text-slate-400'}`}
+          >
             <p>{config.footerCopyright}</p>
             <div className="flex items-center gap-2">
               <LanguageToggle variant="light" />
@@ -1551,8 +2129,13 @@ export function LandingPageView({
                   type="button"
                   onClick={() => {
                     const target = selectedCourse.enrollHref;
+                    const interest: ContactInterest = {
+                      type: 'course',
+                      title: selectedCourse.title,
+                      price: selectedCourse.price,
+                    };
                     setSelectedCourse(null);
-                    triggerAction(target || '#contact');
+                    triggerAction(target || '#contact', undefined, interest);
                   }}
                   style={{ backgroundColor: accent }}
                   className="px-4 py-2 rounded-lg text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
