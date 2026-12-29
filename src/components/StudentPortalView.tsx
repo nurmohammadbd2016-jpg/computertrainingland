@@ -1577,7 +1577,7 @@ export function StudentPortalView({
                               {
                                 id: 'govt' as PortalTab,
                                 label: 'Govt MS Office',
-                                sub: govtRecord?.['Result / Grade'] ? `Result: ${govtRecord['Result / Grade']}` : 'Reg & Admit Roll',
+                                sub: govtRecord?.['Result / Grade'] ? `Result: ${govtRecord['Result / Grade']}` : 'Result & Certificate',
                                 icon: FileSpreadsheet,
                                 color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40',
                               },
@@ -2831,7 +2831,7 @@ export function StudentPortalView({
                         Govt MS Office Registration &amp; Result
                       </h2>
                       <p className="text-xs text-slate-500">
-                        Official government registration info, admit roll number, and exam results.
+                        Official government registration info, exam result, and certificate collection status.
                       </p>
                     </div>
                     {govtRecord && !downloadDisabledByAdmin && (
@@ -2913,15 +2913,15 @@ export function StudentPortalView({
                               </p>
                             </div>
                             <div>
-                              <p className="text-slate-500">Admit Roll Number</p>
+                              <p className="text-slate-500">Course Registration No</p>
                               <p className="font-mono text-sm font-extrabold text-indigo-700">
-                                {govtRecord['Roll No'] || 'Pending'}
+                                {govtRecord['Course Registration No'] || 'Pending'}
                               </p>
                             </div>
                             <div>
-                              <p className="text-slate-500">Registration Number</p>
-                              <p className="font-mono font-bold text-slate-900">
-                                {govtRecord['Registration No'] || 'Pending'}
+                              <p className="text-slate-500">Registration Institute Name</p>
+                              <p className="font-semibold text-slate-900">
+                                {govtRecord['Registration Institute Name'] || '—'}
                               </p>
                             </div>
                             <div>
@@ -2942,15 +2942,14 @@ export function StudentPortalView({
 
                         <div>
                           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">
-                            Examination Result &amp; Marks Breakdown
+                            Examination Result &amp; Certificate Details
                           </h4>
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                             {[
-                              { label: 'Written', val: govtRecord['Written Marks'] },
-                              { label: 'Practical', val: govtRecord['Practical Marks'] },
-                              { label: 'Viva', val: govtRecord['Viva Marks'] },
-                              { label: 'Total Marks', val: govtRecord['Total Marks'], highlight: true },
-                              { label: 'Result / Grade', val: govtRecord['Result / Grade'] || 'Pending', grade: true },
+                              { label: 'Result', val: govtRecord['Result / Grade'] || 'Pending', grade: true },
+                              { label: 'Grade Point', val: govtRecord['Grade Point'] || '—', highlight: true },
+                              { label: 'Certificate No', val: govtRecord['Certificate No'] || 'Pending' },
+                              { label: 'Status', val: govtRecord.Status || 'Registered' },
                             ].map((box) => (
                               <div
                                 key={box.label}
@@ -2964,9 +2963,10 @@ export function StudentPortalView({
                               >
                                 <p className="text-[10px] font-semibold uppercase text-slate-500">{box.label}</p>
                                 <p
-                                  className={`mt-1 font-mono text-lg font-extrabold ${
+                                  className={`mt-1 font-mono text-base sm:text-lg font-extrabold break-all ${
                                     box.grade
-                                      ? String(box.val).toUpperCase() === 'F'
+                                      ? String(box.val).toUpperCase() === 'F' ||
+                                        String(box.val).toUpperCase() === 'FAIL'
                                         ? 'text-red-600'
                                         : 'text-emerald-700'
                                       : box.highlight
@@ -2979,9 +2979,76 @@ export function StudentPortalView({
                               </div>
                             ))}
                           </div>
+                          {govtRecord.Note && (
+                            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
+                              <span className="font-semibold text-slate-500 uppercase text-[10px] tracking-wider mr-2">
+                                Note:
+                              </span>
+                              {govtRecord.Note}
+                            </div>
+                          )}
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-200">
+                        {/* Certificate Taken Status */}
+                        {(() => {
+                          const takenFlag = String(govtRecord['Certificate Taken'] || '').trim().toLowerCase();
+                          const isCertTaken =
+                            takenFlag === 'yes' || takenFlag === 'true' || takenFlag === '1' || takenFlag === 'taken';
+                          return (
+                            <div
+                              className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                                isCertTaken
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <div
+                                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                    isCertTaken ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
+                                  }`}
+                                >
+                                  {isCertTaken ? (
+                                    <CheckCircle2 className="w-5 h-5" />
+                                  ) : (
+                                    <Clock className="w-5 h-5" />
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                                    Certificate Taken Status
+                                  </p>
+                                  <p className="text-sm font-extrabold">
+                                    {isCertTaken ? 'Certificate Collected / Taken' : 'Pending Collection'}
+                                  </p>
+                                </div>
+                              </div>
+                              {isCertTaken && (
+                                <div className="text-xs text-right space-y-0.5">
+                                  {govtRecord['Certificate Taken Date'] && (
+                                    <p>
+                                      <span className="opacity-70">Date:</span>{' '}
+                                      <span className="font-mono font-semibold">
+                                        {formatReadableDate(govtRecord['Certificate Taken Date'])}
+                                      </span>
+                                    </p>
+                                  )}
+                                  {govtRecord['Certificate Receiver'] && (
+                                    <p>
+                                      <span className="opacity-70">Received By:</span>{' '}
+                                      <span className="font-semibold">{govtRecord['Certificate Receiver']}</span>
+                                    </p>
+                                  )}
+                                  {govtRecord['Certificate Handover Note'] && (
+                                    <p className="opacity-80">{govtRecord['Certificate Handover Note']}</p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-200">
                           <div>
                             <p className="text-slate-500">Father's Name</p>
                             <p className="font-semibold">{govtRecord["Father's Name"] || student["Father's Name"] || '—'}</p>
@@ -2989,10 +3056,6 @@ export function StudentPortalView({
                           <div>
                             <p className="text-slate-500">Mother's Name</p>
                             <p className="font-semibold">{govtRecord["Mother's Name"] || student["Mother's Name"] || '—'}</p>
-                          </div>
-                          <div>
-                            <p className="text-slate-500">Govt Certificate No</p>
-                            <p className="font-mono font-semibold">{govtRecord['Certificate No'] || 'Pending'}</p>
                           </div>
                         </div>
 

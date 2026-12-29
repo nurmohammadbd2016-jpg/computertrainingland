@@ -108,6 +108,88 @@ export interface LandingSectionStyles {
   footer: LandingSectionStyle;
 }
 
+export interface LandingFontSizes {
+  overall: number; // 75 - 140 (%)
+  brand: number; // 75 - 150 (%)
+  nav: number; // 75 - 150 (%)
+  heroTitle: number; // 70 - 150 (%)
+  heroSubtitle: number; // 75 - 150 (%)
+  sectionTitle: number; // 70 - 150 (%)
+  cardTitle: number; // 75 - 150 (%)
+  body: number; // 75 - 150 (%)
+  button: number; // 75 - 140 (%)
+  footer: number; // 75 - 150 (%)
+}
+
+export const DEFAULT_LANDING_FONT_SIZES: LandingFontSizes = {
+  overall: 100,
+  brand: 100,
+  nav: 100,
+  heroTitle: 100,
+  heroSubtitle: 100,
+  sectionTitle: 100,
+  cardTitle: 100,
+  body: 100,
+  button: 100,
+  footer: 100,
+};
+
+function clampFontPct(val: unknown, min = 70, max = 150): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 100;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+export function normalizeFontSizes(raw?: Partial<LandingFontSizes> | null): LandingFontSizes {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_LANDING_FONT_SIZES };
+  return {
+    overall: clampFontPct(raw.overall, 75, 140),
+    brand: clampFontPct(raw.brand, 75, 150),
+    nav: clampFontPct(raw.nav, 75, 150),
+    heroTitle: clampFontPct(raw.heroTitle, 70, 150),
+    heroSubtitle: clampFontPct(raw.heroSubtitle, 75, 150),
+    sectionTitle: clampFontPct(raw.sectionTitle, 70, 150),
+    cardTitle: clampFontPct(raw.cardTitle, 75, 150),
+    body: clampFontPct(raw.body, 75, 150),
+    button: clampFontPct(raw.button, 75, 140),
+    footer: clampFontPct(raw.footer, 75, 150),
+  };
+}
+
+export function getLandingFontSizeAttrs(raw?: Partial<LandingFontSizes> | null): {
+  'data-fs-active': '0' | '1';
+  style: Record<string, string>;
+} {
+  const fs = normalizeFontSizes(raw);
+  const active =
+    fs.overall !== 100 ||
+    fs.brand !== 100 ||
+    fs.nav !== 100 ||
+    fs.heroTitle !== 100 ||
+    fs.heroSubtitle !== 100 ||
+    fs.sectionTitle !== 100 ||
+    fs.cardTitle !== 100 ||
+    fs.body !== 100 ||
+    fs.button !== 100 ||
+    fs.footer !== 100;
+
+  return {
+    'data-fs-active': active ? '1' : '0',
+    style: {
+      '--ctl-fs-overall': String(fs.overall / 100),
+      '--ctl-fs-brand': String(fs.brand / 100),
+      '--ctl-fs-nav': String(fs.nav / 100),
+      '--ctl-fs-hero-title': String(fs.heroTitle / 100),
+      '--ctl-fs-hero-sub': String(fs.heroSubtitle / 100),
+      '--ctl-fs-section-title': String(fs.sectionTitle / 100),
+      '--ctl-fs-card-title': String(fs.cardTitle / 100),
+      '--ctl-fs-body': String(fs.body / 100),
+      '--ctl-fs-btn': String(fs.button / 100),
+      '--ctl-fs-footer': String(fs.footer / 100),
+    },
+  };
+}
+
 export interface LandingBnOverrides {
   brandName?: string;
   loginButtonLabel?: string;
@@ -205,6 +287,9 @@ export interface LandingPageConfig {
 
   // Section Background & Font Colors
   sectionStyles: LandingSectionStyles;
+
+  // Adjustable Font Sizes (% scale per element role)
+  fontSizes: LandingFontSizes;
 
   // Instructor / Admission CTA Banner
   showBanner: boolean;
@@ -530,6 +615,8 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     contactPage: { bgColor: '', textColor: '' },
     footer: { bgColor: '', textColor: '' },
   },
+
+  fontSizes: { ...DEFAULT_LANDING_FONT_SIZES },
 
   showBanner: true,
   bannerTitle: 'Ready to Start Your Next Course?',
@@ -880,6 +967,7 @@ export function normalizeLandingConfig(raw: unknown): LandingPageConfig {
           )
         : {}),
     },
+    fontSizes: normalizeFontSizes(obj.fontSizes),
     testimonials: Array.isArray(obj.testimonials)
       ? obj.testimonials
       : DEFAULT_LANDING_CONFIG.testimonials,

@@ -566,8 +566,8 @@ export function ReportsView({
         rows = certificateTakenRows.map((r) => [r.studentId, r.studentName, r.type, r.course, r.mobile, r.certNo, r.taken ? 'Taken' : 'Pending', r.takenDate, r.receiver, r.note]);
         break;
       case 'govt-report':
-        headers = ['Roll No', 'Registration No', 'Student Name', "Father's Name", 'Session', 'Batch', 'Mobile', 'Course', 'Written', 'Practical', 'Viva', 'Total Marks', 'Result / Grade', 'Certificate No', 'Status'];
-        rows = govtReportRows.map((g) => [g['Roll No'], g['Registration No'], g['Student Name'], g["Father's Name"], g.Session, g.Batch, g['Mobile Number'], g['Course Name'], g['Written Marks'], g['Practical Marks'], g['Viva Marks'], g['Total Marks'], g['Result / Grade'], g['Certificate No'], g.Status]);
+        headers = ['SSC Roll', 'SSC Reg No', 'Course Reg No', 'Institute', 'Student Name', "Father's Name", 'Session', 'Batch', 'Mobile', 'Course', 'Result', 'Grade Point', 'Certificate No', 'Status', 'Note', 'Certificate Taken', 'Taken Date'];
+        rows = govtReportRows.map((g) => [g['Roll No'], g['Registration No'], g['Course Registration No'] || '', g['Registration Institute Name'] || '', g['Student Name'], g["Father's Name"], g.Session, g.Batch, g['Mobile Number'], g['Course Name'], g['Result / Grade'], g['Grade Point'] || '', g['Certificate No'], g.Status, g.Note || '', g['Certificate Taken'] || 'No', g['Certificate Taken Date'] || '']);
         break;
       case 'profit-loss':
       case 'income-expense':
@@ -608,21 +608,23 @@ export function ReportsView({
         'Govt MS Office',
         govtReportRows.map((g, i) => ({
           '#': i + 1,
-          'Roll No': g['Roll No'] || '',
-          'Registration No': g['Registration No'] || '',
+          'SSC Roll': g['Roll No'] || '',
+          'SSC Reg No': g['Registration No'] || '',
+          'Course Reg No': g['Course Registration No'] || '',
+          'Registration Institute Name': g['Registration Institute Name'] || '',
           'Student Name': g['Student Name'] || '',
           "Father's Name": g["Father's Name"] || '',
           Session: g.Session || '',
           Batch: g.Batch || '',
           Mobile: g['Mobile Number'] || '',
           Course: g['Course Name'] || '',
-          Written: g['Written Marks'] ?? '',
-          Practical: g['Practical Marks'] ?? '',
-          Viva: g['Viva Marks'] ?? '',
-          'Total Marks': g['Total Marks'] ?? '',
-          'Result / Grade': g['Result / Grade'] || '',
+          Result: g['Result / Grade'] || '',
+          'Grade Point': g['Grade Point'] || '',
           'Certificate No': g['Certificate No'] || '',
           Status: g.Status || '',
+          Note: g.Note || '',
+          'Certificate Taken': g['Certificate Taken'] || 'No',
+          'Taken Date': g['Certificate Taken Date'] || '',
         }))
       );
       return;
@@ -1382,42 +1384,50 @@ export function ReportsView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-slate-500">
-                  <th className="py-3 px-4 font-medium">Roll / Reg No</th>
+                  <th className="py-3 px-4 font-medium">SSC Roll / Reg</th>
                   <th className="py-3 px-3 font-medium">Student</th>
+                  <th className="py-3 px-3 font-medium">Course Reg / Inst.</th>
                   <th className="py-3 px-3 font-medium">Session / Batch</th>
-                  <th className="py-3 px-3 font-medium">Mobile</th>
-                  <th className="py-3 px-3 font-medium text-right">W / P / V</th>
-                  <th className="py-3 px-3 font-medium text-right">Total</th>
-                  <th className="py-3 px-3 font-medium">Grade</th>
-                  <th className="py-3 px-4 font-medium">Cert No</th>
+                  <th className="py-3 px-3 font-medium">Result</th>
+                  <th className="py-3 px-3 font-medium">Grade Point</th>
+                  <th className="py-3 px-3 font-medium">Cert No</th>
+                  <th className="py-3 px-4 font-medium">Cert Taken</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                {govtReportRows.map((g) => (
-                  <tr key={g.rowIndex}>
-                    <td className="py-3 px-4 font-mono">
-                      <p className="font-semibold">{g['Roll No'] || '—'}</p>
-                      <p className="text-[11px] text-slate-400">{g['Registration No'] || '—'}</p>
-                    </td>
-                    <td className="py-3 px-3">
-                      <p className="font-semibold">{g['Student Name']}</p>
-                      <p className="text-[11px] text-slate-400">{g["Father's Name"] || '—'}</p>
-                    </td>
-                    <td className="py-3 px-3">
-                      <p>{g.Session || '—'}</p>
-                      <p className="text-[11px] text-slate-400">{g.Batch || ''}</p>
-                    </td>
-                    <td className="py-3 px-3 font-mono">{g['Mobile Number'] || '—'}</td>
-                    <td className="py-3 px-3 text-right font-mono">
-                      {g['Written Marks'] || 0} / {g['Practical Marks'] || 0} / {g['Viva Marks'] || 0}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold">{g['Total Marks'] || '—'}</td>
-                    <td className={`py-3 px-3 font-bold ${String(g['Result / Grade'] || '').toUpperCase() === 'F' ? 'text-red-600' : 'text-emerald-600'}`}>
-                      {g['Result / Grade'] || g.Status || '—'}
-                    </td>
-                    <td className="py-3 px-4 font-mono">{g['Certificate No'] || '—'}</td>
-                  </tr>
-                ))}
+                {govtReportRows.map((g) => {
+                  const taken = String(g['Certificate Taken'] || '').trim().toLowerCase() === 'yes';
+                  return (
+                    <tr key={g.rowIndex}>
+                      <td className="py-3 px-4 font-mono">
+                        <p className="font-semibold">{g['Roll No'] || '—'}</p>
+                        <p className="text-[11px] text-slate-400">{g['Registration No'] || '—'}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-semibold">{g['Student Name']}</p>
+                        <p className="text-[11px] text-slate-400">{g["Father's Name"] || '—'}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-mono">{g['Course Registration No'] || '—'}</p>
+                        <p className="text-[11px] text-slate-400">{g['Registration Institute Name'] || ''}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p>{g.Session || '—'}</p>
+                        <p className="text-[11px] text-slate-400">{g.Batch || ''}</p>
+                      </td>
+                      <td className={`py-3 px-3 font-bold ${String(g['Result / Grade'] || '').toUpperCase() === 'F' ? 'text-red-600' : 'text-emerald-600'}`}>
+                        {g['Result / Grade'] || g.Status || '—'}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-semibold">{g['Grade Point'] || '—'}</td>
+                      <td className="py-3 px-3 font-mono">{g['Certificate No'] || '—'}</td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${taken ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                          {taken ? 'Taken' : 'Pending'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

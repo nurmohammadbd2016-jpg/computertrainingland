@@ -171,9 +171,30 @@ const GOVTREG_KEY_ALIASES: Record<string, string> = {
   'result grade': 'Result / Grade',
   result: 'Result / Grade',
   grade: 'Result / Grade',
+  'grade point': 'Grade Point',
+  gpa: 'Grade Point',
+  'cgpa': 'Grade Point',
+  'registration institute name': 'Registration Institute Name',
+  'institute name': 'Registration Institute Name',
+  'reg institute name': 'Registration Institute Name',
+  'course registration no': 'Course Registration No',
+  'course reg no': 'Course Registration No',
+  'course registration': 'Course Registration No',
+  'ssc board': 'SSC Board',
+  'ssc passing year': 'SSC Passing Year',
+  'paid status': 'Paid Status',
+  'payment status': 'Paid Status',
   'certificate no': 'Certificate No',
   'certificate number': 'Certificate No',
   certificate: 'Certificate No',
+  'certificate taken': 'Certificate Taken',
+  'cert taken': 'Certificate Taken',
+  'certificate taken date': 'Certificate Taken Date',
+  'taken date': 'Certificate Taken Date',
+  'certificate receiver': 'Certificate Receiver',
+  'received by': 'Certificate Receiver',
+  'certificate handover note': 'Certificate Handover Note',
+  'handover note': 'Certificate Handover Note',
   status: 'Status',
   'student photo': 'Student Photo',
   photo: 'Student Photo',
@@ -197,7 +218,16 @@ function normalizeGovtRegRows(rows: unknown): WorkspaceData['govtreg'] {
         out[canonical] = row[rawKey];
       }
     });
-    ['Roll No', 'Registration No', 'Mobile Number', 'NID / Birth Reg', 'Certificate No'].forEach((k) => {
+    [
+      'Roll No',
+      'Registration No',
+      'Course Registration No',
+      'SSC Passing Year',
+      'Grade Point',
+      'Mobile Number',
+      'NID / Birth Reg',
+      'Certificate No',
+    ].forEach((k) => {
       if (k in out) out[k] = formatPlainTextPhone(out[k]);
     });
     return out as unknown as WorkspaceData['govtreg'][number];

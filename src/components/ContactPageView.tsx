@@ -13,7 +13,10 @@ import {
 } from 'lucide-react';
 import { LanguageToggle, useLanguage } from '../i18n/LanguageContext';
 import { BRAND_LOGO_URL } from '../utils/image';
-import type { LandingPageConfig } from '../utils/landingConfig';
+import {
+  getLandingFontSizeAttrs,
+  type LandingPageConfig,
+} from '../utils/landingConfig';
 import { uiLabel } from '../utils/landingTranslations';
 import { ReceiptFooterAddress } from './ReceiptChrome';
 
@@ -105,10 +108,17 @@ export function ContactPageView({
   const showBanner = Boolean(interest && config.contactPageShowInquiryBanner !== false);
   const mapUrl = (config.contactPageMapUrl || '').trim();
 
+  const fontAttrs = getLandingFontSizeAttrs(config.fontSizes);
+  const rootStyle: React.CSSProperties = {
+    ...(fontAttrs.style as React.CSSProperties),
+    ...(wrapperStyle || {}),
+  };
+
   return (
     <div
-      style={wrapperStyle}
-      className={`min-h-screen overflow-x-clip flex flex-col transition-colors ${
+      data-fs-active={fontAttrs['data-fs-active']}
+      style={rootStyle}
+      className={`ctl-landing-root min-h-screen overflow-x-clip flex flex-col transition-colors ${
         hasCustomBg ? '' : 'bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100'
       }`}
     >
@@ -130,7 +140,7 @@ export function ContactPageView({
               alt={config.brandName}
               className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200/80 p-0.5 shrink-0"
             />
-            <span className="hidden sm:inline font-display font-bold text-sm sm:text-base truncate text-slate-900 dark:text-white">
+            <span className="ctl-fs-brand hidden sm:inline font-display font-bold text-sm sm:text-base truncate text-slate-900 dark:text-white">
               {config.brandName}
             </span>
           </div>
@@ -151,7 +161,7 @@ export function ContactPageView({
                 if (!isPreview) onOpenLogin();
               }}
               style={{ backgroundColor: accent }}
-              className="px-3 sm:px-4 py-1.5 rounded-lg text-white text-xs sm:text-sm font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
+              className="ctl-fs-btn px-3 sm:px-4 py-1.5 rounded-lg text-white text-xs sm:text-sm font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
             >
               {config.loginButtonLabel}
             </button>
@@ -170,11 +180,11 @@ export function ContactPageView({
               className="w-16 h-16 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white p-1 object-contain shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold leading-tight">
+              <h1 className="ctl-fs-section-title font-display text-xl sm:text-2xl font-bold leading-tight">
                 {config.contactPageTitle || config.brandName}
               </h1>
               {config.contactPageSubtitle && (
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="ctl-fs-body text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                   {config.contactPageSubtitle}
                 </p>
               )}

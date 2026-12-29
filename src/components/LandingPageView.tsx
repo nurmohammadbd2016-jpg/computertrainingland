@@ -33,6 +33,7 @@ import { verifyCertificateFromGas, type VerifiedCertificateInfo } from '../servi
 import { BRAND_LOGO_URL } from '../utils/image';
 import {
   DEFAULT_HERO_GIRL_IMAGE,
+  getLandingFontSizeAttrs,
   type LandingCategoryItem,
   type LandingCourseItem,
   type LandingFeatureItem,
@@ -482,8 +483,14 @@ export function LandingPageView({
     );
   }
 
+  const fontAttrs = getLandingFontSizeAttrs(config.fontSizes);
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+    <div
+      data-fs-active={fontAttrs['data-fs-active']}
+      style={fontAttrs.style as React.CSSProperties}
+      className="ctl-landing-root min-h-screen overflow-x-clip bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors"
+    >
       {/* Top Bar — Strict 3-zone contract */}
       <header
         style={hdrTheme.style}
@@ -511,7 +518,7 @@ export function LandingPageView({
             />
             <span
               style={hdrTheme.textColor ? { color: hdrTheme.textColor } : undefined}
-              className={`font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight truncate ${
+              className={`ctl-fs-brand font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight truncate ${
                 hdrTheme.hasText ? '' : 'text-slate-900 dark:text-white'
               }`}
             >
@@ -535,7 +542,7 @@ export function LandingPageView({
                   e.preventDefault();
                   triggerAction(link.href);
                 }}
-                className="hover:opacity-100 opacity-90 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0"
+                className="ctl-fs-nav hover:opacity-100 opacity-90 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0"
               >
                 {link.label}
               </a>
@@ -553,7 +560,7 @@ export function LandingPageView({
                 backgroundColor: accent,
                 boxShadow: `0 6px 18px -6px ${accentShadow}`,
               }}
-              className="px-3 sm:px-5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-white hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              className="ctl-fs-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-white hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             >
               {config.loginButtonLabel || 'Login'}
             </button>
@@ -592,7 +599,7 @@ export function LandingPageView({
                   triggerAction(link.href);
                 }}
                 style={hdrTheme.textColor ? { color: hdrTheme.textColor } : undefined}
-                className={`block py-2.5 text-sm font-medium ${
+                className={`ctl-fs-nav block py-2.5 text-sm font-medium ${
                   hdrTheme.hasText
                     ? 'hover:opacity-80'
                     : 'text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
@@ -626,7 +633,7 @@ export function LandingPageView({
 
                 <h1
                   style={heroTheme.textColor ? { color: heroTheme.textColor } : undefined}
-                  className={`font-display font-extrabold tracking-tight text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.12] ${
+                  className={`ctl-fs-hero-title font-display font-extrabold tracking-tight text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.12] ${
                     heroTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                   }`}
                 >
@@ -637,7 +644,7 @@ export function LandingPageView({
 
                 <p
                   style={heroTheme.mutedColor ? { color: heroTheme.mutedColor } : undefined}
-                  className={`text-base sm:text-lg leading-relaxed max-w-xl ${
+                  className={`ctl-fs-hero-sub text-base sm:text-lg leading-relaxed max-w-xl ${
                     heroTheme.hasText ? '' : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
@@ -655,7 +662,7 @@ export function LandingPageView({
                         backgroundColor: accent,
                         boxShadow: `0 10px 24px -10px ${accentShadow}`,
                       }}
-                      className="px-6 py-3 rounded-lg text-sm font-semibold text-white hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
+                      className="ctl-fs-btn px-6 py-3 rounded-lg text-sm font-semibold text-white hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
                     >
                       {config.heroPrimaryCtaLabel}
                     </button>
@@ -666,7 +673,7 @@ export function LandingPageView({
                       onClick={() =>
                         triggerAction(config.heroSecondaryCtaAction, config.heroSecondaryCtaUrl)
                       }
-                      className="px-6 py-3 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                      className="ctl-fs-btn px-6 py-3 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
                     >
                       {config.heroSecondaryCtaLabel}
                     </button>
@@ -941,7 +948,7 @@ export function LandingPageView({
             <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
               <h2
                 style={searchTheme.textColor ? { color: searchTheme.textColor } : undefined}
-                className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                className={`ctl-fs-section-title font-display text-2xl sm:text-3xl font-bold tracking-tight ${
                   searchTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                 }`}
               >
@@ -1037,7 +1044,7 @@ export function LandingPageView({
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
               <h2
                 style={featTheme.textColor ? { color: featTheme.textColor } : undefined}
-                className={`font-display text-2xl sm:text-3xl font-bold tracking-tight text-center ${
+                className={`ctl-fs-section-title font-display text-2xl sm:text-3xl font-bold tracking-tight text-center ${
                   featTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                 }`}
               >
@@ -1056,10 +1063,10 @@ export function LandingPageView({
                     >
                       <FeatureIcon icon={feat.icon} className="w-5 h-5" />
                     </div>
-                    <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                    <h3 className="ctl-fs-card-title font-display text-base font-bold text-slate-900 dark:text-white">
                       {feat.title}
                     </h3>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="ctl-fs-body text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                       {feat.description}
                     </p>
                   </div>
@@ -1077,7 +1084,7 @@ export function LandingPageView({
                 <div>
                   <h2
                     style={coursesTheme.textColor ? { color: coursesTheme.textColor } : undefined}
-                    className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                    className={`ctl-fs-section-title font-display text-2xl sm:text-3xl font-bold tracking-tight ${
                       coursesTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                     }`}
                   >
@@ -1185,7 +1192,7 @@ export function LandingPageView({
                                 </>
                               )}
                             </p>
-                            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
+                            <h3 className="ctl-fs-card-title font-display text-base font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
                               {course.title}
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 tabular-nums">
@@ -1232,7 +1239,7 @@ export function LandingPageView({
                                   })
                                 }
                                 style={{ backgroundColor: accent }}
-                                className="px-2.5 py-1 rounded-md text-white text-[11px] font-bold hover:opacity-90 whitespace-nowrap cursor-pointer"
+                                className="ctl-fs-btn px-2.5 py-1 rounded-md text-white text-[11px] font-bold hover:opacity-90 whitespace-nowrap cursor-pointer"
                               >
                                 {uiLabel(lang, 'enrollNowShort')}
                               </button>
@@ -1263,7 +1270,7 @@ export function LandingPageView({
               <div className="text-center max-w-2xl mx-auto space-y-2.5">
                 <h2
                   style={pkgTheme.textColor ? { color: pkgTheme.textColor } : undefined}
-                  className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                  className={`ctl-fs-section-title font-display text-2xl sm:text-3xl font-bold tracking-tight ${
                     pkgTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                   }`}
                 >
@@ -1272,7 +1279,7 @@ export function LandingPageView({
                 {config.packagesSubtitle && (
                   <p
                     style={pkgTheme.mutedColor ? { color: pkgTheme.mutedColor } : undefined}
-                    className={`text-sm sm:text-base leading-relaxed ${
+                    className={`ctl-fs-body text-sm sm:text-base leading-relaxed ${
                       pkgTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
@@ -1381,7 +1388,7 @@ export function LandingPageView({
 
                           <div className="relative z-10 px-5 text-center text-white">
                             <h3
-                              className={`font-display font-extrabold uppercase tracking-wide leading-tight drop-shadow-sm ${
+                              className={`ctl-fs-pkg-title font-display font-extrabold uppercase tracking-wide leading-tight drop-shadow-sm ${
                                 pkg.featured ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
                               }`}
                             >
@@ -1469,7 +1476,7 @@ export function LandingPageView({
                               background: `linear-gradient(180deg, ${btnStart} 0%, ${btnEnd} 100%)`,
                               boxShadow: `0 8px 18px -6px ${hexToRgba(btnEnd, 0.55)}`,
                             }}
-                            className="inline-flex items-center justify-center rounded-full px-10 py-2.5 text-sm font-extrabold uppercase tracking-wider text-white hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+                            className="ctl-fs-btn inline-flex items-center justify-center rounded-full px-10 py-2.5 text-sm font-extrabold uppercase tracking-wider text-white hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
                           >
                             {pkg.ctaLabel || 'ENROLL'}
                           </button>
@@ -1516,10 +1523,10 @@ export function LandingPageView({
                 }}
               >
                 <div className="md:col-span-7 p-8 sm:p-12 space-y-4">
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                  <h2 className="ctl-fs-section-title font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
                     {config.bannerTitle}
                   </h2>
-                  <p className="text-sm sm:text-base opacity-85 max-w-xl leading-relaxed">
+                  <p className="ctl-fs-body text-sm sm:text-base opacity-85 max-w-xl leading-relaxed">
                     {config.bannerSubtitle}
                   </p>
                   <div className="pt-2">
@@ -1528,7 +1535,7 @@ export function LandingPageView({
                       onClick={() =>
                         triggerAction(config.bannerCtaAction, config.bannerCtaUrl)
                       }
-                      className="px-6 py-3 rounded-lg bg-white text-slate-900 text-sm font-bold hover:bg-slate-100 transition-colors whitespace-nowrap cursor-pointer"
+                      className="ctl-fs-btn px-6 py-3 rounded-lg bg-white text-slate-900 text-sm font-bold hover:bg-slate-100 transition-colors whitespace-nowrap cursor-pointer"
                     >
                       {config.bannerCtaLabel}
                     </button>
@@ -1566,7 +1573,7 @@ export function LandingPageView({
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
               <h2
                 style={testTheme.textColor ? { color: testTheme.textColor } : undefined}
-                className={`font-display text-2xl sm:text-3xl font-bold tracking-tight text-center ${
+                className={`ctl-fs-section-title font-display text-2xl sm:text-3xl font-bold tracking-tight text-center ${
                   testTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                 }`}
               >
@@ -1595,7 +1602,7 @@ export function LandingPageView({
                             <Star key={s} className="w-4 h-4 fill-amber-400 text-amber-400" />
                           ))}
                         </div>
-                        <blockquote className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <blockquote className="ctl-fs-body text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                           “{item.quote}”
                         </blockquote>
                       </div>
@@ -1648,7 +1655,7 @@ export function LandingPageView({
               <div className="space-y-1 max-w-xl">
                 <h2
                   style={newsTheme.textColor ? { color: newsTheme.textColor } : undefined}
-                  className={`font-display text-xl sm:text-2xl font-bold ${
+                  className={`ctl-fs-section-title font-display text-xl sm:text-2xl font-bold ${
                     newsTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                   }`}
                 >
@@ -1656,7 +1663,7 @@ export function LandingPageView({
                 </h2>
                 <p
                   style={newsTheme.mutedColor ? { color: newsTheme.mutedColor } : undefined}
-                  className={`text-sm ${
+                  className={`ctl-fs-body text-sm ${
                     newsTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -1686,7 +1693,7 @@ export function LandingPageView({
                       <button
                         type="submit"
                         style={{ backgroundColor: accent }}
-                        className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white hover:opacity-95 whitespace-nowrap cursor-pointer"
+                        className="ctl-fs-btn px-5 py-2.5 rounded-lg text-sm font-semibold text-white hover:opacity-95 whitespace-nowrap cursor-pointer"
                       >
                         {config.newsletterButtonLabel || 'Notify Me'}
                       </button>
@@ -1721,7 +1728,7 @@ export function LandingPageView({
                 </div>
                 <h2
                   style={verifyTheme.textColor ? { color: verifyTheme.textColor } : undefined}
-                  className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${
+                  className={`ctl-fs-section-title font-display text-2xl sm:text-3xl font-bold tracking-tight ${
                     verifyTheme.hasText ? '' : 'text-slate-900 dark:text-white'
                   }`}
                 >
@@ -1729,7 +1736,7 @@ export function LandingPageView({
                 </h2>
                 <p
                   style={verifyTheme.mutedColor ? { color: verifyTheme.mutedColor } : undefined}
-                  className={`text-sm max-w-xl mx-auto leading-relaxed ${
+                  className={`ctl-fs-body text-sm max-w-xl mx-auto leading-relaxed ${
                     verifyTheme.hasText ? '' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -1904,7 +1911,7 @@ export function LandingPageView({
       {/* Footer */}
       <footer
         style={footerTheme.style}
-        className={`border-t py-12 ${
+        className={`ctl-fs-footer border-t py-12 ${
           footerTheme.hasBg
             ? 'border-black/10 dark:border-white/10'
             : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950'

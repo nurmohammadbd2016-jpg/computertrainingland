@@ -15,8 +15,12 @@ import {
   ArrowLeft,
   ArrowRight,
   GripVertical,
+  UserCheck,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
 } from 'lucide-react';
-import type { CourseItem, GovtRegRecord, SheetTabName } from '../types';
+import type { CourseItem, GovtRegRecord, SheetTabName, StudentRecord } from '../types';
 import {
   csvEscape,
   downloadTextFile,
@@ -24,7 +28,6 @@ import {
   formatReadableDate,
   normalizeDateISO,
   todayISO,
-  toNumber,
 } from '../utils/format';
 import { BRAND_LOGO_URL, compressImageToDataUrl } from '../utils/image';
 import { exportRowsToXlsx } from '../utils/xlsx';
@@ -32,30 +35,50 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { ExportPdfButton, ReceiptFooterAddress } from './ReceiptChrome';
 import { EmptyState, Field, inputClass } from './ui';
 
+const BD_BOARDS = [
+  'Dinajpur',
+  'Dhaka',
+  'Rajshahi',
+  'Chattogram',
+  'Cumilla',
+  'Jashore',
+  'Sylhet',
+  'Barishal',
+  'Mymensingh',
+  'Madrasah',
+  'Technical',
+];
+
 const REPORT_FIELDS: Array<{ key: keyof GovtRegRecord; label: string; defaultOn: boolean }> = [
-  { key: 'Roll No', label: 'Roll No', defaultOn: true },
-  { key: 'Registration No', label: 'Registration No', defaultOn: true },
-  { key: 'Student Photo', label: 'Photo', defaultOn: false },
+  { key: 'Student Photo', label: 'Photo', defaultOn: true },
+  { key: 'Roll No', label: 'SSC Roll', defaultOn: true },
+  { key: 'Registration No', label: 'SSC Registration', defaultOn: true },
+  { key: 'SSC Board', label: 'SSC Board', defaultOn: false },
+  { key: 'SSC Passing Year', label: 'SSC Passing Year', defaultOn: false },
+  { key: 'Session', label: 'Session', defaultOn: true },
+  { key: 'Batch', label: 'Batch', defaultOn: false },
   { key: 'Student Name', label: 'Student Name', defaultOn: true },
   { key: "Father's Name", label: "Father's Name", defaultOn: true },
   { key: "Mother's Name", label: "Mother's Name", defaultOn: false },
-  { key: 'Session', label: 'Session', defaultOn: true },
-  { key: 'Batch', label: 'Batch', defaultOn: false },
   { key: 'Date of Birth', label: 'Date of Birth', defaultOn: false },
   { key: 'Gender', label: 'Gender', defaultOn: false },
   { key: 'Mobile Number', label: 'Mobile Number', defaultOn: true },
-  { key: 'NID / Birth Reg', label: 'NID / Birth Reg', defaultOn: false },
+  { key: 'NID / Birth Reg', label: 'NID/ Birth Registration', defaultOn: false },
   { key: 'Address', label: 'Address', defaultOn: false },
   { key: 'Course Name', label: 'Course Name', defaultOn: true },
-  { key: 'Written Marks', label: 'Written', defaultOn: false },
-  { key: 'Practical Marks', label: 'Practical', defaultOn: false },
-  { key: 'Viva Marks', label: 'Viva', defaultOn: false },
-  { key: 'Total Marks', label: 'Total Marks', defaultOn: true },
-  { key: 'Result / Grade', label: 'Result / Grade', defaultOn: true },
-  { key: 'Certificate No', label: 'Certificate No', defaultOn: false },
+  { key: 'Paid Status', label: 'Paid Status', defaultOn: true },
+  { key: 'Registration Institute Name', label: 'Registration Institute Name', defaultOn: false },
+  { key: 'Course Registration No', label: 'Course Registration No', defaultOn: true },
+  { key: 'Result / Grade', label: 'Result', defaultOn: true },
+  { key: 'Grade Point', label: 'Grade Point', defaultOn: true },
+  { key: 'Certificate No', label: 'Certificate No', defaultOn: true },
   { key: 'Status', label: 'Status', defaultOn: true },
-  { key: 'Reg Date', label: 'Reg Date', defaultOn: false },
   { key: 'Note', label: 'Note', defaultOn: false },
+  { key: 'Certificate Taken', label: 'Certificate Taken', defaultOn: true },
+  { key: 'Certificate Taken Date', label: 'Certificate Taken Date', defaultOn: false },
+  { key: 'Certificate Receiver', label: 'Certificate Receiver', defaultOn: false },
+  { key: 'Certificate Handover Note', label: 'Handover Note', defaultOn: false },
+  { key: 'Reg Date', label: 'Reg Date', defaultOn: false },
 ];
 
 const REPORT_FIELD_MAP = new Map<
@@ -63,26 +86,27 @@ const REPORT_FIELD_MAP = new Map<
   { key: keyof GovtRegRecord; label: string; defaultOn: boolean }
 >(REPORT_FIELDS.map((f) => [f.key, f]));
 
-function computeGrade(total: number): string {
-  if (total <= 0) return '';
-  if (total >= 80) return 'A+';
-  if (total >= 70) return 'A';
-  if (total >= 60) return 'A-';
-  if (total >= 50) return 'B';
-  if (total >= 40) return 'C';
-  if (total >= 33) return 'D';
-  return 'F';
+function isFlagYes(val: unknown): boolean {
+  const s = String(val ?? '').trim().toLowerCase();
+  return s === 'yes' || s === 'true' || s === '1' || s === 'taken';
+}
+
+function isGovtStudentType(raw: unknown): boolean {
+  const v = String(raw ?? '').trim().toUpperCase().replace(/[\s_]+/g, '-');
+  return v === 'GOVT' || v === 'GOVERNMENT' || v === 'GOV';
 }
 
 export function GovtRegView({
   records,
   courses,
+  students = [],
   onSaveRecord,
   onDeleteRecord,
   onSyncSheetColumns,
 }: {
   records: GovtRegRecord[];
   courses: CourseItem[];
+  students?: StudentRecord[];
   onSaveRecord: (
     sheetName: SheetTabName,
     record: Record<string, unknown>,
@@ -96,14 +120,17 @@ export function GovtRegView({
   onSyncSheetColumns?: () => Promise<void>;
 }) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<'list' | 'entry' | 'report'>('list');
+  const [tab, setTab] = useState<'list' | 'entry' | 'taken' | 'report'>('list');
   const [search, setSearch] = useState('');
   const [sessionFilter, setSessionFilter] = useState('ALL');
+  const [takenFilter, setTakenFilter] = useState<'ALL' | 'TAKEN' | 'PENDING'>('ALL');
   const [selectedFields, setSelectedFields] = useState<Array<keyof GovtRegRecord>>(() =>
     REPORT_FIELDS.filter((f) => f.defaultOn).map((f) => f.key)
   );
 
   const [editing, setEditing] = useState<GovtRegRecord | null>(null);
+  const [selectedStudentRow, setSelectedStudentRow] = useState('');
+  const [filledStudentMsg, setFilledStudentMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const [syncingCols, setSyncingCols] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -111,13 +138,37 @@ export function GovtRegView({
   const [photoError, setPhotoError] = useState('');
   const [draggedField, setDraggedField] = useState<keyof GovtRegRecord | null>(null);
   const [dragOverField, setDragOverField] = useState<keyof GovtRegRecord | null>(null);
+
+  const [takenModalRecord, setTakenModalRecord] = useState<GovtRegRecord | null>(null);
+  const [takenForm, setTakenForm] = useState({
+    taken: true,
+    takenDate: todayISO(),
+    receiver: 'Self',
+    handoverNote: '',
+  });
+  const [savingTaken, setSavingTaken] = useState(false);
+  const [takenError, setTakenError] = useState('');
+
   const fileRef = useRef<HTMLInputElement | null>(null);
   const reportSheetRef = useRef<HTMLElement | null>(null);
+  const takenSheetRef = useRef<HTMLElement | null>(null);
+
+  const govtStudents = useMemo(
+    () =>
+      students
+        .filter((s) => isGovtStudentType(s.Type))
+        .sort((a, b) =>
+          String(a['Student Name'] || '').localeCompare(String(b['Student Name'] || ''))
+        ),
+    [students]
+  );
 
   const emptyForm = {
     'Reg Date': todayISO(),
     'Roll No': '',
     'Registration No': '',
+    'SSC Board': '',
+    'SSC Passing Year': '',
     Session: '',
     Batch: '',
     'Student Name': '',
@@ -129,15 +180,19 @@ export function GovtRegView({
     'NID / Birth Reg': '',
     Address: '',
     'Course Name': 'Microsoft Office Application',
-    'Written Marks': '',
-    'Practical Marks': '',
-    'Viva Marks': '',
-    'Total Marks': '',
+    'Paid Status': 'Unpaid',
+    'Registration Institute Name': '',
+    'Course Registration No': '',
     'Result / Grade': '',
+    'Grade Point': '',
     'Certificate No': '',
     Status: 'Registered',
     'Student Photo': '',
     Note: '',
+    'Certificate Taken': 'No',
+    'Certificate Taken Date': '',
+    'Certificate Receiver': '',
+    'Certificate Handover Note': '',
   };
   const [form, setForm] = useState(emptyForm);
 
@@ -159,12 +214,28 @@ export function GovtRegView({
         String(r['Student Name'] || '').toLowerCase().includes(q) ||
         String(r['Roll No'] || '').toLowerCase().includes(q) ||
         String(r['Registration No'] || '').toLowerCase().includes(q) ||
+        String(r['Course Registration No'] || '').toLowerCase().includes(q) ||
+        String(r['Registration Institute Name'] || '').toLowerCase().includes(q) ||
         String(r['Mobile Number'] || '').toLowerCase().includes(q) ||
         String(r.Session || '').toLowerCase().includes(q) ||
         String(r['Certificate No'] || '').toLowerCase().includes(q)
       );
     });
   }, [records, sessionFilter, q]);
+
+  const takenFiltered = useMemo(() => {
+    return filtered.filter((r) => {
+      const taken = isFlagYes(r['Certificate Taken']);
+      if (takenFilter === 'TAKEN') return taken;
+      if (takenFilter === 'PENDING') return !taken;
+      return true;
+    });
+  }, [filtered, takenFilter]);
+
+  const certTakenCount = useMemo(
+    () => records.filter((r) => isFlagYes(r['Certificate Taken'])).length,
+    [records]
+  );
 
   const passedCount = useMemo(
     () =>
@@ -175,27 +246,78 @@ export function GovtRegView({
     [records]
   );
 
-  function updateMarks(field: 'Written Marks' | 'Practical Marks' | 'Viva Marks', value: string) {
-    setForm((prev) => {
-      const next = { ...prev, [field]: value };
-      const w = toNumber(next['Written Marks']);
-      const p = toNumber(next['Practical Marks']);
-      const v = toNumber(next['Viva Marks']);
-      const hasAny =
-        next['Written Marks'] !== '' ||
-        next['Practical Marks'] !== '' ||
-        next['Viva Marks'] !== '';
-      const total = hasAny ? w + p + v : 0;
-      return {
-        ...next,
-        'Total Marks': hasAny ? String(total) : '',
-        'Result / Grade': hasAny ? computeGrade(total) : next['Result / Grade'],
-      };
+  function openTakenModal(r: GovtRegRecord) {
+    setTakenModalRecord(r);
+    setTakenError('');
+    setTakenForm({
+      taken: true,
+      takenDate: normalizeDateISO(r['Certificate Taken Date']) || todayISO(),
+      receiver: String(r['Certificate Receiver'] || 'Self'),
+      handoverNote: String(r['Certificate Handover Note'] || ''),
     });
+  }
+
+  async function handleSaveTaken(e: React.FormEvent) {
+    e.preventDefault();
+    if (!takenModalRecord) return;
+    setTakenError('');
+    setSavingTaken(true);
+    try {
+      const payload: Record<string, unknown> = {
+        ...takenModalRecord,
+        'Certificate Taken': takenForm.taken ? 'Yes' : 'No',
+        'Certificate Taken Date': takenForm.taken ? takenForm.takenDate || todayISO() : '',
+        'Certificate Receiver': takenForm.taken ? takenForm.receiver.trim() || 'Self' : '',
+        'Certificate Handover Note': takenForm.taken ? takenForm.handoverNote.trim() : '',
+      };
+      delete payload.rowIndex;
+      delete payload.Timestamp;
+      await onSaveRecord('Govtreg', payload, takenModalRecord.rowIndex);
+      setTakenModalRecord(null);
+    } catch (err) {
+      setTakenError(
+        err instanceof Error ? err.message : 'Failed to update Certificate Taken Register.'
+      );
+    } finally {
+      setSavingTaken(false);
+    }
+  }
+
+  function handlePickGovtStudent(rowIdxStr: string) {
+    setSelectedStudentRow(rowIdxStr);
+    if (!rowIdxStr) {
+      setFilledStudentMsg('');
+      return;
+    }
+    const stu = govtStudents.find((s) => String(s.rowIndex) === rowIdxStr);
+    if (!stu) return;
+    setForm((prev) => ({
+      ...prev,
+      'Student Photo': String(stu['Student Photo'] || prev['Student Photo'] || ''),
+      'Student Name': String(stu['Student Name'] || ''),
+      "Father's Name": String(stu["Father's Name"] || ''),
+      "Mother's Name": String(stu["Mother's Name"] || ''),
+      'Date of Birth': normalizeDateISO(stu['Date of Birth']) || prev['Date of Birth'],
+      Gender: String(stu.Gender || prev.Gender || 'Male'),
+      'Mobile Number': formatPlainTextPhone(stu['Mobile Number'] || ''),
+      'NID / Birth Reg': formatPlainTextPhone(stu.NID || ''),
+      Address: String(stu.Address || ''),
+      'Course Name': String(stu['Course Category'] || prev['Course Name'] || 'Microsoft Office Application'),
+      'Certificate No': formatPlainTextPhone(stu['Certificate No'] || prev['Certificate No'] || ''),
+      'SSC Board': prev['SSC Board'] || String(stu.Board || ''),
+      'SSC Passing Year': prev['SSC Passing Year'] || formatPlainTextPhone(stu['Passing Year'] || ''),
+    }));
+    setFilledStudentMsg(
+      `Auto-filled from Govt student: ${stu['Student Name']}${
+        stu['Student ID'] ? ` (${stu['Student ID']})` : ''
+      }`
+    );
   }
 
   function startNew() {
     setEditing(null);
+    setSelectedStudentRow('');
+    setFilledStudentMsg('');
     setPhotoError('');
     setSubmitError('');
     setForm(emptyForm);
@@ -204,12 +326,16 @@ export function GovtRegView({
 
   function startEdit(r: GovtRegRecord) {
     setEditing(r);
+    setSelectedStudentRow('');
+    setFilledStudentMsg('');
     setPhotoError('');
     setSubmitError('');
     setForm({
       'Reg Date': normalizeDateISO(r['Reg Date']) || todayISO(),
       'Roll No': formatPlainTextPhone(r['Roll No']),
       'Registration No': formatPlainTextPhone(r['Registration No']),
+      'SSC Board': String(r['SSC Board'] || ''),
+      'SSC Passing Year': formatPlainTextPhone(r['SSC Passing Year'] || ''),
       Session: String(r.Session || ''),
       Batch: String(r.Batch || ''),
       'Student Name': String(r['Student Name'] || ''),
@@ -221,15 +347,19 @@ export function GovtRegView({
       'NID / Birth Reg': formatPlainTextPhone(r['NID / Birth Reg']),
       Address: String(r.Address || ''),
       'Course Name': String(r['Course Name'] || 'Microsoft Office Application'),
-      'Written Marks': String(r['Written Marks'] ?? ''),
-      'Practical Marks': String(r['Practical Marks'] ?? ''),
-      'Viva Marks': String(r['Viva Marks'] ?? ''),
-      'Total Marks': String(r['Total Marks'] ?? ''),
+      'Paid Status': String(r['Paid Status'] || 'Unpaid'),
+      'Registration Institute Name': String(r['Registration Institute Name'] || ''),
+      'Course Registration No': formatPlainTextPhone(r['Course Registration No'] || ''),
       'Result / Grade': String(r['Result / Grade'] || ''),
+      'Grade Point': formatPlainTextPhone(r['Grade Point'] || ''),
       'Certificate No': formatPlainTextPhone(r['Certificate No']),
       Status: String(r.Status || 'Registered'),
       'Student Photo': String(r['Student Photo'] || ''),
       Note: String(r.Note || ''),
+      'Certificate Taken': isFlagYes(r['Certificate Taken']) ? 'Yes' : 'No',
+      'Certificate Taken Date': normalizeDateISO(r['Certificate Taken Date']),
+      'Certificate Receiver': String(r['Certificate Receiver'] || ''),
+      'Certificate Handover Note': String(r['Certificate Handover Note'] || ''),
     });
     setTab('entry');
   }
@@ -259,16 +389,27 @@ export function GovtRegView({
     setSubmitError('');
     setSaving(true);
     try {
+      const certTaken = form['Certificate Taken'] === 'Yes';
       const payload: Record<string, unknown> = {
         ...form,
         'Reg Date': normalizeDateISO(form['Reg Date']) || todayISO(),
         'Date of Birth': normalizeDateISO(form['Date of Birth']),
         'Roll No': formatPlainTextPhone(form['Roll No']),
         'Registration No': formatPlainTextPhone(form['Registration No']),
+        'SSC Board': form['SSC Board'].trim(),
+        'SSC Passing Year': formatPlainTextPhone(form['SSC Passing Year']),
+        'Paid Status': form['Paid Status'] || 'Unpaid',
+        'Registration Institute Name': form['Registration Institute Name'].trim(),
+        'Course Registration No': formatPlainTextPhone(form['Course Registration No']),
+        'Grade Point': formatPlainTextPhone(form['Grade Point']),
         'Mobile Number': formatPlainTextPhone(form['Mobile Number']),
         'NID / Birth Reg': formatPlainTextPhone(form['NID / Birth Reg']),
         'Certificate No': formatPlainTextPhone(form['Certificate No']),
         'Student Name': form['Student Name'].trim(),
+        'Certificate Taken': certTaken ? 'Yes' : 'No',
+        'Certificate Taken Date': certTaken ? normalizeDateISO(form['Certificate Taken Date']) || todayISO() : '',
+        'Certificate Receiver': certTaken ? form['Certificate Receiver'].trim() || 'Self' : '',
+        'Certificate Handover Note': certTaken ? form['Certificate Handover Note'].trim() : '',
       };
       await onSaveRecord('Govtreg', payload, editing?.rowIndex);
       setEditing(null);
@@ -379,6 +520,27 @@ export function GovtRegView({
     exportRowsToXlsx('CTL-Govt-MS-Office-Records.xlsx', 'Govtreg', rows);
   }
 
+  function exportTakenRegisterXlsx() {
+    const rows = takenFiltered.map((r, idx) => ({
+      '#': idx + 1,
+      'Student Name': r['Student Name'] || '',
+      "Father's Name": r["Father's Name"] || '',
+      'Course Reg No': r['Course Registration No'] || '',
+      'SSC Roll': r['Roll No'] || '',
+      'Institute': r['Registration Institute Name'] || '',
+      Session: r.Session || '',
+      Batch: r.Batch || '',
+      Result: r['Result / Grade'] || '',
+      'Grade Point': r['Grade Point'] || '',
+      'Certificate No': r['Certificate No'] || '',
+      'Certificate Status': isFlagYes(r['Certificate Taken']) ? 'Taken' : 'Pending',
+      'Taken Date': normalizeDateISO(r['Certificate Taken Date']) || '',
+      'Received By': r['Certificate Receiver'] || '',
+      'Handover Note': r['Certificate Handover Note'] || '',
+    }));
+    exportRowsToXlsx('CTL-Govt-Certificate-Taken-Register.xlsx', 'Govt Cert Taken', rows);
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4 no-print">
@@ -387,7 +549,7 @@ export function GovtRegView({
             {t('govt.title')}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Saved directly to the <strong>Govtreg</strong> tab — registration, exam results, grade auto-calculation, and custom-field printable reports.
+            Saved directly to the <strong>Govtreg</strong> tab — registration, exam results, certificate taken register, and custom-field printable reports.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -397,7 +559,7 @@ export function GovtRegView({
               disabled={syncingCols}
               onClick={handleSyncColumns}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap"
-              title="Create the Govtreg tab and all 24 required columns in Google Sheets"
+              title="Create/verify the Govtreg tab and all required columns in Google Sheets"
             >
               {syncingCols ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -428,7 +590,7 @@ export function GovtRegView({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 no-print">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 no-print">
         <div className="rounded-2xl kpi-card-blue text-white p-5">
           <p className="text-xs text-white/80 font-medium">Total Registered (Govtreg)</p>
           <p className="mt-1 text-2xl font-bold tabular-nums">{records.length}</p>
@@ -438,6 +600,12 @@ export function GovtRegView({
           <p className="mt-1 text-2xl font-bold tabular-nums">{passedCount}</p>
         </div>
         <div className="rounded-2xl kpi-card-pink text-white p-5">
+          <p className="text-xs text-white/80 font-medium">Certificates Taken</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">
+            {certTakenCount} <span className="text-sm font-normal text-white/80">/ {records.length}</span>
+          </p>
+        </div>
+        <div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-600 text-white p-5 shadow-sm">
           <p className="text-xs text-white/80 font-medium">Sessions</p>
           <p className="mt-1 text-2xl font-bold tabular-nums">{sessions.length}</p>
         </div>
@@ -445,7 +613,7 @@ export function GovtRegView({
 
       {/* Sub-tabs & Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-        <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900">
+        <div className="inline-flex flex-wrap p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900">
           <button
             type="button"
             onClick={() => setTab('list')}
@@ -469,6 +637,18 @@ export function GovtRegView({
           >
             <Award className="w-3.5 h-3.5" />
             {editing ? 'Edit Record' : 'Registration & Result'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('taken')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+              tab === 'taken'
+                ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <FileCheck2 className="w-3.5 h-3.5" />
+            Certificate Taken ({certTakenCount})
           </button>
           <button
             type="button"
@@ -529,92 +709,154 @@ export function GovtRegView({
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-slate-500">
                   <th className="py-3 px-5 font-medium">Candidate</th>
-                  <th className="py-3 px-4 font-medium">Roll / Reg No</th>
+                  <th className="py-3 px-4 font-medium">SSC Roll / Reg</th>
+                  <th className="py-3 px-4 font-medium">Course Reg / Inst.</th>
                   <th className="py-3 px-4 font-medium">Session / Batch</th>
-                  <th className="py-3 px-4 font-medium">Mobile</th>
-                  <th className="py-3 px-4 font-medium text-right">Marks</th>
-                  <th className="py-3 px-4 font-medium">Result</th>
+                  <th className="py-3 px-4 font-medium">Paid</th>
+                  <th className="py-3 px-4 font-medium">Result / GPA</th>
+                  <th className="py-3 px-4 font-medium">Cert Taken</th>
                   <th className="py-3 px-5 font-medium text-right">{t('actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                {filtered.map((r) => (
-                  <tr key={r.rowIndex} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                    <td className="py-3 px-5">
-                      <div className="flex items-center gap-2.5">
-                        {r['Student Photo'] ? (
-                          <img
-                            src={r['Student Photo']}
-                            alt={r['Student Name']}
-                            referrerPolicy="no-referrer"
-                            className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold flex items-center justify-center shrink-0">
-                            {String(r['Student Name'] || '?').slice(0, 1).toUpperCase()}
+                {filtered.map((r) => {
+                  const certTaken = isFlagYes(r['Certificate Taken']);
+                  return (
+                    <tr key={r.rowIndex} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                      <td className="py-3 px-5">
+                        <div className="flex items-center gap-2.5">
+                          {r['Student Photo'] ? (
+                            <img
+                              src={r['Student Photo']}
+                              alt={r['Student Name']}
+                              referrerPolicy="no-referrer"
+                              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold flex items-center justify-center shrink-0">
+                              {String(r['Student Name'] || '?').slice(0, 1).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {r['Student Name']}
+                            </p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {r["Father's Name"] || r['Course Name'] || '—'}
+                            </p>
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                            {r['Student Name']}
-                          </p>
-                          <p className="text-[11px] text-slate-400 truncate">
-                            {r["Father's Name"] || r['Course Name'] || '—'}
-                          </p>
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-mono">
-                      <p>{r['Roll No'] || '—'}</p>
-                      <p className="text-[11px] text-slate-400">{r['Registration No'] || '—'}</p>
-                    </td>
-                    <td className="py-3 px-4">
-                      <p>{r.Session || '—'}</p>
-                      {r.Batch && <p className="text-[11px] text-slate-400">{r.Batch}</p>}
-                    </td>
-                    <td className="py-3 px-4 font-mono">{r['Mobile Number'] || '—'}</td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
-                      {r['Total Marks'] !== '' && r['Total Marks'] !== undefined ? r['Total Marks'] : '—'}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`font-bold ${
-                          String(r['Result / Grade'] || '').toUpperCase() === 'F'
-                            ? 'text-red-600 dark:text-red-400'
-                            : r['Result / Grade']
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-slate-400'
-                        }`}
-                      >
-                        {r['Result / Grade'] || r.Status || 'Registered'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(r)}
-                          className="p-1.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                      </td>
+                      <td className="py-3 px-4 font-mono">
+                        <p>{r['Roll No'] || '—'}</p>
+                        <p className="text-[11px] text-slate-400">{r['Registration No'] || '—'}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-mono text-slate-800 dark:text-slate-200">
+                          {r['Course Registration No'] || '—'}
+                        </p>
+                        {r['Registration Institute Name'] && (
+                          <p className="text-[11px] text-slate-400 truncate max-w-[160px]" title={r['Registration Institute Name']}>
+                            {r['Registration Institute Name']}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p>{r.Session || '—'}</p>
+                        {r.Batch && <p className="text-[11px] text-slate-400">{r.Batch}</p>}
+                      </td>
+                      <td className="py-3 px-4">
+                        {r['Paid Status'] ? (
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              String(r['Paid Status']).toLowerCase() === 'paid'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                : String(r['Paid Status']).toLowerCase() === 'partial'
+                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                                : 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                            }`}
+                          >
+                            {r['Paid Status']}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`font-bold ${
+                            String(r['Result / Grade'] || '').toUpperCase() === 'F' ||
+                            String(r['Result / Grade'] || '').toUpperCase() === 'FAIL'
+                              ? 'text-red-600 dark:text-red-400'
+                              : r['Result / Grade']
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-400'
+                          }`}
                         >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
+                          {r['Result / Grade'] || r.Status || 'Registered'}
+                        </span>
+                        {r['Grade Point'] && (
+                          <p className="text-[11px] font-mono text-slate-500">
+                            GP: {r['Grade Point']}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
                         <button
                           type="button"
-                          onClick={() =>
-                            onDeleteRecord(
-                              'Govtreg',
-                              r.rowIndex,
-                              `Govtreg entry "${r['Student Name']}"`
-                            )
+                          onClick={() => openTakenModal(r)}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+                            certTaken
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 hover:bg-emerald-100'
+                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 hover:bg-amber-100'
+                          }`}
+                          title={
+                            certTaken
+                              ? `Taken${r['Certificate Taken Date'] ? ` · ${formatReadableDate(r['Certificate Taken Date'])}` : ''}`
+                              : 'Click to mark certificate taken'
                           }
-                          className="p-1.5 rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {certTaken ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                          {certTaken ? 'Taken' : 'Pending'}
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3 px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openTakenModal(r)}
+                            className="p-1.5 rounded text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                            title="Certificate Taken Register"
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(r)}
+                            className="p-1.5 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title="Edit Record"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onDeleteRecord(
+                                'Govtreg',
+                                r.rowIndex,
+                                `Govtreg entry "${r['Student Name']}"`
+                              )
+                            }
+                            className="p-1.5 rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                            title="Delete Record"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -636,6 +878,8 @@ export function GovtRegView({
                 type="button"
                 onClick={() => {
                   setEditing(null);
+                  setSelectedStudentRow('');
+                  setFilledStudentMsg('');
                   setForm(emptyForm);
                 }}
                 className="text-xs text-blue-600 hover:underline"
@@ -645,137 +889,310 @@ export function GovtRegView({
             )}
           </div>
 
-          {/* Photo upload row */}
-          <div className="flex flex-wrap items-center gap-4">
-            {form['Student Photo'] ? (
-              <img
-                src={form['Student Photo']}
-                alt="Candidate"
-                className="w-16 h-16 rounded-xl object-cover border border-slate-200"
-              />
-            ) : (
-              <div className="w-16 h-16 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-[11px] text-slate-400">
-                No photo
-              </div>
+          {/* Auto-fill from existing Govt student */}
+          <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800 dark:text-blue-200">
+                <UserCheck className="w-4 h-4 shrink-0" />
+                Fill Form From Existing Govt Student
+              </label>
+              <span className="text-[11px] text-blue-700/80 dark:text-blue-300/80">
+                {govtStudents.length} Govt student(s) found
+              </span>
+            </div>
+            <select
+              value={selectedStudentRow}
+              onChange={(e) => handlePickGovtStudent(e.target.value)}
+              className={`${inputClass} bg-white dark:bg-slate-900`}
+            >
+              <option value="">
+                {govtStudents.length > 0
+                  ? '— Select an existing Govt student to auto-fill —'
+                  : '— No Govt-type students found in Student Info yet —'}
+              </option>
+              {govtStudents.map((s) => (
+                <option key={s.rowIndex} value={String(s.rowIndex)}>
+                  {s['Student Name']}
+                  {s['Student ID'] ? ` · ID: ${s['Student ID']}` : ''}
+                  {s['Mobile Number'] ? ` · ${s['Mobile Number']}` : ''}
+                  {s['Course Category'] ? ` · ${s['Course Category']}` : ''}
+                </option>
+              ))}
+            </select>
+            {filledStudentMsg && (
+              <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                {filledStudentMsg}
+              </p>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={uploadingPhoto}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                {uploadingPhoto ? 'Processing…' : t('stu.uploadPhoto')}
-              </button>
-              {form['Student Photo'] && (
+          </div>
+
+          {/* Top Row: Upload Photo on left, Session field on right side */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200/70 dark:border-slate-800">
+            <div className="md:col-span-7 flex flex-wrap items-center gap-4">
+              {form['Student Photo'] ? (
+                <img
+                  src={form['Student Photo']}
+                  alt="Candidate"
+                  className="w-16 h-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-20 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-[11px] text-slate-400 shrink-0">
+                  No photo
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
                 <button
                   type="button"
-                  onClick={() => setForm((p) => ({ ...p, 'Student Photo': '' }))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  <X className="w-3.5 h-3.5" />
-                  {t('stu.removePhoto')}
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadingPhoto ? 'Processing…' : t('stu.uploadPhoto')}
                 </button>
-              )}
-              {photoError && <p className="text-xs text-red-600">{photoError}</p>}
+                {form['Student Photo'] && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, 'Student Photo': '' }))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    {t('stu.removePhoto')}
+                  </button>
+                )}
+                {photoError && <p className="text-xs text-red-600 w-full">{photoError}</p>}
+              </div>
+            </div>
+
+            <div className="md:col-span-5">
+              <Field label="Session">
+                <input
+                  value={form.Session}
+                  onChange={(e) => setForm({ ...form, Session: e.target.value })}
+                  placeholder="e.g. Jan-Jun 2025"
+                  className={`${inputClass} bg-white dark:bg-slate-900`}
+                />
+              </Field>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Field label="Reg Date">
-              <input type="date" value={form['Reg Date']} onChange={(e) => setForm({ ...form, 'Reg Date': e.target.value })} className={inputClass} />
-            </Field>
-            <Field label="Roll No">
-              <input value={form['Roll No']} onChange={(e) => setForm({ ...form, 'Roll No': e.target.value })} className={`${inputClass} font-mono`} />
-            </Field>
-            <Field label="Registration No">
-              <input value={form['Registration No']} onChange={(e) => setForm({ ...form, 'Registration No': e.target.value })} className={`${inputClass} font-mono`} />
-            </Field>
-            <Field label="Session">
-              <input value={form.Session} onChange={(e) => setForm({ ...form, Session: e.target.value })} placeholder="e.g. Jan-Jun 2025" className={inputClass} />
-            </Field>
-            <Field label="Batch">
-              <input value={form.Batch} onChange={(e) => setForm({ ...form, Batch: e.target.value })} className={inputClass} />
-            </Field>
-            <Field label="Student Name" required>
-              <input value={form['Student Name']} onChange={(e) => setForm({ ...form, 'Student Name': e.target.value })} required className={inputClass} />
-            </Field>
-            <Field label="Father's Name">
-              <input value={form["Father's Name"]} onChange={(e) => setForm({ ...form, "Father's Name": e.target.value })} className={inputClass} />
-            </Field>
-            <Field label="Mother's Name">
-              <input value={form["Mother's Name"]} onChange={(e) => setForm({ ...form, "Mother's Name": e.target.value })} className={inputClass} />
-            </Field>
-            <Field label="Date of Birth">
-              <input type="date" value={form['Date of Birth']} onChange={(e) => setForm({ ...form, 'Date of Birth': e.target.value })} className={inputClass} />
-            </Field>
-            <Field label="Gender">
-              <select value={form.Gender} onChange={(e) => setForm({ ...form, Gender: e.target.value })} className={inputClass}>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-            </Field>
-            <Field label="Mobile Number">
-              <input value={form['Mobile Number']} onChange={(e) => setForm({ ...form, 'Mobile Number': e.target.value })} className={`${inputClass} font-mono`} />
-            </Field>
-            <Field label="NID / Birth Reg">
-              <input value={form['NID / Birth Reg']} onChange={(e) => setForm({ ...form, 'NID / Birth Reg': e.target.value })} className={`${inputClass} font-mono`} />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label="Course Name">
+          {/* 1st Section: SSC Information */}
+          <div className="pt-2 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
+              1. SSC Information
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <Field label="SSC Roll">
                 <input
-                  list="ctl-govt-courses"
-                  value={form['Course Name']}
-                  onChange={(e) => setForm({ ...form, 'Course Name': e.target.value })}
+                  value={form['Roll No']}
+                  onChange={(e) => setForm({ ...form, 'Roll No': e.target.value })}
+                  placeholder="e.g. 123456"
+                  className={`${inputClass} font-mono`}
+                />
+              </Field>
+              <Field label="SSC Registration">
+                <input
+                  value={form['Registration No']}
+                  onChange={(e) => setForm({ ...form, 'Registration No': e.target.value })}
+                  placeholder="e.g. 1912345678"
+                  className={`${inputClass} font-mono`}
+                />
+              </Field>
+              <Field label="SSC Board">
+                <input
+                  list="ctl-bd-boards"
+                  value={form['SSC Board']}
+                  onChange={(e) => setForm({ ...form, 'SSC Board': e.target.value })}
+                  placeholder="e.g. Dinajpur"
                   className={inputClass}
                 />
-                <datalist id="ctl-govt-courses">
-                  <option value="Microsoft Office Application" />
-                  {courses.map((c) => (
-                    <option key={c.rowIndex} value={c.name} />
+                <datalist id="ctl-bd-boards">
+                  {BD_BOARDS.map((b) => (
+                    <option key={b} value={b} />
                   ))}
                 </datalist>
               </Field>
-            </div>
-            <div className="sm:col-span-2">
-              <Field label="Address">
-                <input value={form.Address} onChange={(e) => setForm({ ...form, Address: e.target.value })} className={inputClass} />
+              <Field label="SSC Passing Year">
+                <input
+                  value={form['SSC Passing Year']}
+                  onChange={(e) => setForm({ ...form, 'SSC Passing Year': e.target.value })}
+                  placeholder="e.g. 2022"
+                  className={`${inputClass} font-mono`}
+                />
               </Field>
             </div>
           </div>
 
-          {/* Exam Result & Certificate */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
-              Exam Result &amp; Certificate (Auto-calculates Total &amp; Grade)
+          {/* 2nd Section: Student Information */}
+          <div className="pt-2 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
+              2. Student Information
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Field label="Written Marks">
-                <input type="number" step="any" value={form['Written Marks']} onChange={(e) => updateMarks('Written Marks', e.target.value)} className={`${inputClass} font-mono`} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <Field label="Batch">
+                <input
+                  value={form.Batch}
+                  onChange={(e) => setForm({ ...form, Batch: e.target.value })}
+                  placeholder="e.g. Batch 01"
+                  className={inputClass}
+                />
               </Field>
-              <Field label="Practical Marks">
-                <input type="number" step="any" value={form['Practical Marks']} onChange={(e) => updateMarks('Practical Marks', e.target.value)} className={`${inputClass} font-mono`} />
+              <Field label="Student Name" required>
+                <input
+                  value={form['Student Name']}
+                  onChange={(e) => setForm({ ...form, 'Student Name': e.target.value })}
+                  required
+                  className={inputClass}
+                />
               </Field>
-              <Field label="Viva Marks">
-                <input type="number" step="any" value={form['Viva Marks']} onChange={(e) => updateMarks('Viva Marks', e.target.value)} className={`${inputClass} font-mono`} />
+              <Field label="Father's Name">
+                <input
+                  value={form["Father's Name"]}
+                  onChange={(e) => setForm({ ...form, "Father's Name": e.target.value })}
+                  className={inputClass}
+                />
               </Field>
-              <Field label="Total Marks">
-                <input value={form['Total Marks']} onChange={(e) => setForm({ ...form, 'Total Marks': e.target.value })} className={`${inputClass} font-mono font-bold bg-slate-50 dark:bg-slate-800/60`} />
+              <Field label="Mother's Name">
+                <input
+                  value={form["Mother's Name"]}
+                  onChange={(e) => setForm({ ...form, "Mother's Name": e.target.value })}
+                  className={inputClass}
+                />
               </Field>
-              <Field label="Result / Grade">
-                <input value={form['Result / Grade']} onChange={(e) => setForm({ ...form, 'Result / Grade': e.target.value })} placeholder="A+, A, B, Pass, Fail" className={`${inputClass} font-semibold`} />
+              <Field label="Date of Birth">
+                <input
+                  type="date"
+                  value={form['Date of Birth']}
+                  onChange={(e) => setForm({ ...form, 'Date of Birth': e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="NID/ Birth Registration">
+                <input
+                  value={form['NID / Birth Reg']}
+                  onChange={(e) => setForm({ ...form, 'NID / Birth Reg': e.target.value })}
+                  className={`${inputClass} font-mono`}
+                />
+              </Field>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <Field label="Address">
+                  <input
+                    value={form.Address}
+                    onChange={(e) => setForm({ ...form, Address: e.target.value })}
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="Course Name">
+                  <input
+                    list="ctl-govt-courses"
+                    value={form['Course Name']}
+                    onChange={(e) => setForm({ ...form, 'Course Name': e.target.value })}
+                    className={inputClass}
+                  />
+                  <datalist id="ctl-govt-courses">
+                    <option value="Microsoft Office Application" />
+                    {courses.map((c) => (
+                      <option key={c.rowIndex} value={c.name} />
+                    ))}
+                  </datalist>
+                </Field>
+              </div>
+              <Field label="Paid Status">
+                <select
+                  value={form['Paid Status']}
+                  onChange={(e) => setForm({ ...form, 'Paid Status': e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Partial">Partial</option>
+                  <option value="Due">Due</option>
+                  <option value="Unpaid">Unpaid</option>
+                </select>
+              </Field>
+              <Field label="Mobile Number">
+                <input
+                  value={form['Mobile Number']}
+                  onChange={(e) => setForm({ ...form, 'Mobile Number': e.target.value })}
+                  className={`${inputClass} font-mono`}
+                />
+              </Field>
+              <Field label="Gender">
+                <select
+                  value={form.Gender}
+                  onChange={(e) => setForm({ ...form, Gender: e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </Field>
+              <Field label="Reg Date">
+                <input
+                  type="date"
+                  value={form['Reg Date']}
+                  onChange={(e) => setForm({ ...form, 'Reg Date': e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Registration Institute Name">
+                  <input
+                    value={form['Registration Institute Name']}
+                    onChange={(e) => setForm({ ...form, 'Registration Institute Name': e.target.value })}
+                    placeholder="e.g. Dinajpur Polytechnic / CTL"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <Field label="Course Registration No">
+                <input
+                  value={form['Course Registration No']}
+                  onChange={(e) => setForm({ ...form, 'Course Registration No': e.target.value })}
+                  placeholder="e.g. 2026001234"
+                  className={`${inputClass} font-mono`}
+                />
+              </Field>
+            </div>
+          </div>
+
+          {/* 3rd Section: Exam Result & Certificate */}
+          <div className="pt-2 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
+              3. Exam Result &amp; Certificate
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <Field label="Result">
+                <input
+                  value={form['Result / Grade']}
+                  onChange={(e) => setForm({ ...form, 'Result / Grade': e.target.value })}
+                  placeholder="e.g. A+, A, A-, B, Pass, Fail"
+                  className={`${inputClass} font-semibold`}
+                />
+              </Field>
+              <Field label="Grade Point">
+                <input
+                  value={form['Grade Point']}
+                  onChange={(e) => setForm({ ...form, 'Grade Point': e.target.value })}
+                  placeholder="e.g. 5.00, 4.50, 4.00"
+                  className={`${inputClass} font-mono`}
+                />
               </Field>
               <Field label="Certificate No">
-                <input value={form['Certificate No']} onChange={(e) => setForm({ ...form, 'Certificate No': e.target.value })} className={`${inputClass} font-mono`} />
+                <input
+                  value={form['Certificate No']}
+                  onChange={(e) => setForm({ ...form, 'Certificate No': e.target.value })}
+                  className={`${inputClass} font-mono`}
+                />
               </Field>
               <Field label="Status">
                 <select value={form.Status} onChange={(e) => setForm({ ...form, Status: e.target.value })} className={inputClass}>
@@ -786,8 +1203,58 @@ export function GovtRegView({
                   <option value="Certificate Issued">Certificate Issued</option>
                 </select>
               </Field>
-              <Field label="Note">
-                <input value={form.Note} onChange={(e) => setForm({ ...form, Note: e.target.value })} className={inputClass} />
+              <div className="sm:col-span-2">
+                <Field label="Note">
+                  <input
+                    value={form.Note}
+                    onChange={(e) => setForm({ ...form, Note: e.target.value })}
+                    placeholder="Optional exam or result note…"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          {/* Certificate Taken Register (Handover Tracking) */}
+          <div className="pt-2 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+              Certificate Taken Register (Handover Tracking)
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl border border-emerald-200/70 dark:border-emerald-900/40 bg-emerald-50/30 dark:bg-emerald-950/15">
+              <Field label="Certificate Taken?">
+                <select
+                  value={form['Certificate Taken'] || 'No'}
+                  onChange={(e) => setForm({ ...form, 'Certificate Taken': e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="No">Pending (Not Taken Yet)</option>
+                  <option value="Yes">Taken / Handed Over</option>
+                </select>
+              </Field>
+              <Field label="Taken Date">
+                <input
+                  type="date"
+                  value={form['Certificate Taken Date']}
+                  onChange={(e) => setForm({ ...form, 'Certificate Taken Date': e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Received By">
+                <input
+                  value={form['Certificate Receiver']}
+                  onChange={(e) => setForm({ ...form, 'Certificate Receiver': e.target.value })}
+                  placeholder="Self or guardian name"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Handover Note">
+                <input
+                  value={form['Certificate Handover Note']}
+                  onChange={(e) => setForm({ ...form, 'Certificate Handover Note': e.target.value })}
+                  placeholder="Signature / remark…"
+                  className={inputClass}
+                />
               </Field>
             </div>
           </div>
@@ -819,6 +1286,173 @@ export function GovtRegView({
             </button>
           </div>
         </form>
+      )}
+
+      {/* CERTIFICATE TAKEN REGISTER */}
+      {tab === 'taken' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 no-print">
+            <div className="flex flex-wrap items-center gap-2">
+              {([
+                { id: 'ALL', label: `All (${filtered.length})` },
+                { id: 'TAKEN', label: `Taken (${filtered.filter((r) => isFlagYes(r['Certificate Taken'])).length})` },
+                { id: 'PENDING', label: `Pending (${filtered.filter((r) => !isFlagYes(r['Certificate Taken'])).length})` },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTakenFilter(opt.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    takenFilter === opt.id
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={takenFiltered.length === 0}
+                onClick={exportTakenRegisterXlsx}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                Export XLSX
+              </button>
+              <ExportPdfButton
+                targetRef={takenSheetRef}
+                filename="CTL-Govt-Certificate-Taken-Register.pdf"
+                label="Export PDF"
+                orientation="landscape"
+                fitSinglePage={false}
+                disabled={takenFiltered.length === 0}
+              />
+              <button
+                type="button"
+                disabled={takenFiltered.length === 0}
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Register
+              </button>
+            </div>
+          </div>
+
+          <section
+            ref={takenSheetRef}
+            className="rounded-2xl bg-white text-slate-900 border border-slate-200 overflow-x-auto print-sheet p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
+              <img src={BRAND_LOGO_URL} alt="Computer Training Land" className="w-11 h-11 object-contain rounded shrink-0" />
+              <div>
+                <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                  {t('brandName')} — Govt MS Office Certificate Taken Register
+                </h1>
+                <p className="text-xs text-slate-600">
+                  Session: {sessionFilter === 'ALL' ? 'All Sessions' : sessionFilter} · Showing: {takenFiltered.length} · Taken: {takenFiltered.filter((r) => isFlagYes(r['Certificate Taken'])).length} · Pending: {takenFiltered.filter((r) => !isFlagYes(r['Certificate Taken'])).length}
+                </p>
+              </div>
+            </div>
+
+            {takenFiltered.length === 0 ? (
+              <div className="p-8">
+                <EmptyState
+                  title="No matching records"
+                  description="Add candidates or adjust the filter to manage Govt MS Office certificate handovers."
+                />
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-300 bg-slate-100 text-slate-700">
+                    <th className="py-3 px-3 font-semibold">#</th>
+                    <th className="py-3 px-3 font-semibold">Photo</th>
+                    <th className="py-3 px-3 font-semibold">Candidate</th>
+                    <th className="py-3 px-3 font-semibold">Course Reg / SSC Roll</th>
+                    <th className="py-3 px-3 font-semibold">Result / GP</th>
+                    <th className="py-3 px-3 font-semibold">Certificate No</th>
+                    <th className="py-3 px-3 font-semibold">Status</th>
+                    <th className="py-3 px-3 font-semibold">Taken Date</th>
+                    <th className="py-3 px-3 font-semibold">Received By</th>
+                    <th className="py-3 px-3 font-semibold">Handover Note</th>
+                    <th className="py-3 px-3 font-semibold text-right no-print">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-slate-800">
+                  {takenFiltered.map((r, idx) => {
+                    const taken = isFlagYes(r['Certificate Taken']);
+                    return (
+                      <tr key={r.rowIndex}>
+                        <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
+                        <td className="py-2 px-3">
+                          {r['Student Photo'] ? (
+                            <img
+                              src={r['Student Photo']}
+                              alt={r['Student Name']}
+                              referrerPolicy="no-referrer"
+                              className="w-9 h-10 rounded object-cover border border-slate-300 bg-white"
+                            />
+                          ) : (
+                            <div className="w-9 h-10 rounded border border-dashed border-slate-300 flex items-center justify-center text-[9px] text-slate-400">
+                              —
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <p className="font-semibold">{r['Student Name']}</p>
+                          <p className="text-[11px] text-slate-500">{r["Father's Name"] || r['Mobile Number'] || '—'}</p>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                          <p>{r['Course Registration No'] || '—'}</p>
+                          <p className="text-[11px] text-slate-500">{r['Roll No'] || '—'}</p>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="font-bold">{r['Result / Grade'] || '—'}</span>
+                          {r['Grade Point'] && <span className="text-[11px] text-slate-500 ml-1">({r['Grade Point']})</span>}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">{r['Certificate No'] || '—'}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              taken
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {taken ? 'Taken' : 'Pending'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                          {r['Certificate Taken Date'] ? formatReadableDate(r['Certificate Taken Date']) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3">{r['Certificate Receiver'] || '—'}</td>
+                        <td className="py-2.5 px-3 text-[11px] text-slate-600">{r['Certificate Handover Note'] || '—'}</td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap no-print">
+                          <button
+                            type="button"
+                            onClick={() => openTakenModal(r)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                              taken
+                                ? 'border border-slate-300 text-slate-700 hover:bg-slate-100'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            }`}
+                          >
+                            {taken ? 'Edit' : 'Mark Taken'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <ReceiptFooterAddress showCopyright={false} />
+          </section>
+        </div>
       )}
 
       {/* CUSTOM FIELD REPORT & PRINT */}
@@ -1048,24 +1682,36 @@ export function GovtRegView({
                         const val = (r as unknown as Record<string, unknown>)[c.key];
                         if (c.key === 'Student Photo') {
                           return (
-                            <td key={c.key} className="py-2 px-4">
+                            <td key={c.key} className="py-2 px-3">
                               {val ? (
                                 <img
                                   src={String(val)}
                                   alt={r['Student Name']}
                                   referrerPolicy="no-referrer"
-                                  className="w-9 h-9 rounded object-cover border border-slate-200"
+                                  className="w-10 h-11 rounded object-cover border border-slate-300 bg-white"
                                 />
                               ) : (
-                                '—'
+                                <div className="w-10 h-11 rounded border border-dashed border-slate-300 flex items-center justify-center text-[9px] text-slate-400">
+                                  No photo
+                                </div>
                               )}
                             </td>
                           );
                         }
-                        if (c.key === 'Reg Date' || c.key === 'Date of Birth') {
+                        if (c.key === 'Reg Date' || c.key === 'Date of Birth' || c.key === 'Certificate Taken Date') {
                           return (
                             <td key={c.key} className="py-2.5 px-4 font-mono whitespace-nowrap">
                               {val ? formatReadableDate(String(val)) : '—'}
+                            </td>
+                          );
+                        }
+                        if (c.key === 'Certificate Taken') {
+                          const taken = isFlagYes(val);
+                          return (
+                            <td key={c.key} className="py-2.5 px-4 whitespace-nowrap font-semibold">
+                              <span className={taken ? 'text-emerald-700' : 'text-amber-700'}>
+                                {taken ? 'Taken' : 'Pending'}
+                              </span>
                             </td>
                           );
                         }
@@ -1082,6 +1728,102 @@ export function GovtRegView({
             )}
             <ReceiptFooterAddress showCopyright={false} />
           </section>
+        </div>
+      )}
+
+      {/* Quick Certificate Taken Handover Modal */}
+      {takenModalRecord && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4 no-print"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveTaken}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Certificate Taken Register
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {takenModalRecord['Student Name']}
+                  {takenModalRecord['Certificate No'] ? ` · Cert: ${takenModalRecord['Certificate No']}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTakenModalRecord(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <Field label="Handover Status">
+                <select
+                  value={takenForm.taken ? 'Yes' : 'No'}
+                  onChange={(e) => setTakenForm((p) => ({ ...p, taken: e.target.value === 'Yes' }))}
+                  className={inputClass}
+                >
+                  <option value="Yes">Taken / Handed Over</option>
+                  <option value="No">Pending (Not Taken Yet)</option>
+                </select>
+              </Field>
+              {takenForm.taken && (
+                <>
+                  <Field label="Taken Date" required>
+                    <input
+                      type="date"
+                      required
+                      value={takenForm.takenDate}
+                      onChange={(e) => setTakenForm((p) => ({ ...p, takenDate: e.target.value }))}
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Received By (Name)">
+                    <input
+                      type="text"
+                      value={takenForm.receiver}
+                      onChange={(e) => setTakenForm((p) => ({ ...p, receiver: e.target.value }))}
+                      placeholder="Student or guardian name"
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Handover Note">
+                    <textarea
+                      rows={2}
+                      value={takenForm.handoverNote}
+                      onChange={(e) => setTakenForm((p) => ({ ...p, handoverNote: e.target.value }))}
+                      placeholder="Signature / NID verified / remark…"
+                      className={inputClass}
+                    />
+                  </Field>
+                </>
+              )}
+              {takenError && (
+                <p className="text-xs text-red-600 dark:text-red-400">{takenError}</p>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTakenModalRecord(null)}
+                  className="px-4 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingTaken}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
+                >
+                  {savingTaken && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Save Register
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
     </div>

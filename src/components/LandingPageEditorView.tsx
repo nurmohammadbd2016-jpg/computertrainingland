@@ -17,11 +17,13 @@ import {
   ALT_HERO_GIRL_IMAGE,
   DEFAULT_HERO_GIRL_IMAGE,
   DEFAULT_LANDING_CONFIG,
+  DEFAULT_LANDING_FONT_SIZES,
   normalizeLandingConfig,
   type HeroImageStyle,
   type LandingCategoryItem,
   type LandingCourseItem,
   type LandingFeatureItem,
+  type LandingFontSizes,
   type LandingFooterColumn,
   type LandingNavLink,
   type LandingPackageItem,
@@ -47,6 +49,7 @@ type EditorTab =
   | 'verify'
   | 'contact'
   | 'colors'
+  | 'fonts'
   | 'preview';
 
 const SECTION_STYLE_META: Array<{
@@ -400,6 +403,7 @@ export function LandingPageEditorView({
     { id: 'verify', label: 'Verify Certificate' },
     { id: 'contact', label: 'Contact Page' },
     { id: 'colors', label: 'Colors & Backgrounds' },
+    { id: 'fonts', label: 'Font Sizes' },
     { id: 'preview', label: 'Live Preview' },
   ];
 
@@ -2740,6 +2744,278 @@ export function LandingPageEditorView({
               </div>
             </div>
           )}
+
+          {/* FONT SIZES TAB */}
+          {tab === 'fonts' && (() => {
+            const fs: LandingFontSizes = {
+              ...DEFAULT_LANDING_FONT_SIZES,
+              ...(draft.fontSizes || {}),
+            };
+            const updateFs = (key: keyof LandingFontSizes, value: number) => {
+              patch({
+                fontSizes: {
+                  ...fs,
+                  [key]: value,
+                },
+              });
+            };
+            const rows: Array<{
+              key: keyof LandingFontSizes;
+              label: string;
+              hint: string;
+              sample: string;
+              basePx: number;
+              min: number;
+              max: number;
+              bold?: boolean;
+            }> = [
+              {
+                key: 'overall',
+                label: 'Overall Homepage Scale',
+                hint: 'Scales all headings, text, buttons, and footer together',
+                sample: 'All homepage text scales proportionally',
+                basePx: 14,
+                min: 75,
+                max: 140,
+                bold: true,
+              },
+              {
+                key: 'brand',
+                label: 'Header Brand Name',
+                hint: 'Institute name beside logo in header & Contact page',
+                sample: draft.brandName || 'Computer Training Land',
+                basePx: 17,
+                min: 75,
+                max: 150,
+                bold: true,
+              },
+              {
+                key: 'nav',
+                label: 'Navigation Links',
+                hint: 'Courses, Why Us, Reviews, Contact, Verify links',
+                sample: 'Courses · Why Us · Reviews · Contact',
+                basePx: 14,
+                min: 75,
+                max: 150,
+              },
+              {
+                key: 'heroTitle',
+                label: 'Hero Main Heading',
+                hint: 'Large headline at the top of the homepage',
+                sample: 'Develop Your Skills',
+                basePx: 26,
+                min: 70,
+                max: 150,
+                bold: true,
+              },
+              {
+                key: 'heroSubtitle',
+                label: 'Hero Subtitle',
+                hint: 'Description paragraph below the hero headline',
+                sample: 'Hands-on computer training & IT skill development',
+                basePx: 15,
+                min: 75,
+                max: 150,
+              },
+              {
+                key: 'sectionTitle',
+                label: 'Section Headings',
+                hint: 'Popular Courses, Package Offers, Reviews, Verify Certificate',
+                sample: 'Special Package Offers',
+                basePx: 20,
+                min: 70,
+                max: 150,
+                bold: true,
+              },
+              {
+                key: 'cardTitle',
+                label: 'Card Titles',
+                hint: 'Course titles, Why Us titles, and Package names',
+                sample: 'MS Office Application · STANDARD',
+                basePx: 16,
+                min: 75,
+                max: 150,
+                bold: true,
+              },
+              {
+                key: 'body',
+                label: 'Body & Descriptions',
+                hint: 'Section subtitles, feature descriptions, review quotes',
+                sample: 'Practical lab exercises with verified certificates.',
+                basePx: 14,
+                min: 75,
+                max: 150,
+              },
+              {
+                key: 'button',
+                label: 'Buttons & CTAs',
+                hint: 'Login, Explore Courses, Enroll, Notify Me buttons',
+                sample: 'ENROLL NOW',
+                basePx: 13,
+                min: 75,
+                max: 140,
+                bold: true,
+              },
+              {
+                key: 'footer',
+                label: 'Footer Text & Links',
+                hint: 'Footer description, address, phone, and column links',
+                sample: 'Computer Training Land, Dinajpur',
+                basePx: 13,
+                min: 75,
+                max: 150,
+              },
+            ];
+
+            return (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      Homepage &amp; Contact Page Font Sizes
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Adjust font size percentage smoothly for mobile &amp; desktop without breaking responsive layout. Click <strong>Save &amp; Publish</strong> to apply.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => patch({ fontSizes: { ...DEFAULT_LANDING_FONT_SIZES } })}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset All to 100%
+                  </button>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+                    Quick Presets:
+                  </span>
+                  {[
+                    { label: 'Compact (90%)', pct: 90 },
+                    { label: 'Default (100%)', pct: 100 },
+                    { label: 'Large (110%)', pct: 110 },
+                    { label: 'Extra Large (120%)', pct: 120 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.pct}
+                      type="button"
+                      onClick={() =>
+                        patch({
+                          fontSizes: {
+                            ...DEFAULT_LANDING_FONT_SIZES,
+                            overall: preset.pct,
+                          },
+                        })
+                      }
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        fs.overall === preset.pct &&
+                        fs.heroTitle === 100 &&
+                        fs.body === 100
+                          ? 'border-[#5B3DF5] bg-[#5B3DF5]/10 text-[#5B3DF5] dark:text-violet-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Slider Controls */}
+                <div className="grid grid-cols-1 gap-3">
+                  {rows.map((row) => {
+                    const val = fs[row.key] ?? 100;
+                    const effectiveFactor =
+                      row.key === 'overall' ? val / 100 : (fs.overall / 100) * (val / 100);
+                    return (
+                      <div
+                        key={row.key}
+                        className={`rounded-xl border p-4 space-y-2.5 ${
+                          row.key === 'overall'
+                            ? 'border-[#5B3DF5]/35 bg-[#5B3DF5]/[0.03] dark:bg-[#5B3DF5]/10'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                              {row.label}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {row.hint}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => updateFs(row.key, Math.max(row.min, val - 5))}
+                              className="w-7 h-7 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                              aria-label={`Decrease ${row.label}`}
+                            >
+                              −
+                            </button>
+                            <span className="w-12 text-center font-mono text-xs font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                              {val}%
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateFs(row.key, Math.min(row.max, val + 5))}
+                              className="w-7 h-7 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                              aria-label={`Increase ${row.label}`}
+                            >
+                              +
+                            </button>
+                            {val !== 100 && (
+                              <button
+                                type="button"
+                                onClick={() => updateFs(row.key, 100)}
+                                className="ml-1 px-2 py-1 rounded-md text-[11px] font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="text-[10px] font-mono text-slate-400 w-8">
+                            {row.min}%
+                          </span>
+                          <input
+                            type="range"
+                            min={row.min}
+                            max={row.max}
+                            step={1}
+                            value={val}
+                            onChange={(e) => updateFs(row.key, Number(e.target.value))}
+                            className="flex-1 accent-[#5B3DF5] cursor-pointer"
+                          />
+                          <span className="text-[10px] font-mono text-slate-400 w-8 text-right">
+                            {row.max}%
+                          </span>
+                        </div>
+
+                        <div className="pt-1 border-t border-slate-100 dark:border-slate-800 overflow-hidden">
+                          <span
+                            className={`text-slate-800 dark:text-slate-200 leading-snug block truncate ${
+                              row.bold ? 'font-display font-bold' : ''
+                            }`}
+                            style={{
+                              fontSize: `${Math.round(row.basePx * effectiveFactor)}px`,
+                            }}
+                          >
+                            {row.sample}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>

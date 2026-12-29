@@ -589,11 +589,11 @@ export default function App() {
       } else if (
         sheetName === 'Govtreg' &&
         res.govtregColumnsSaved === undefined &&
-        (!res.record || !('Roll No' in res.record && 'Total Marks' in res.record && 'Result / Grade' in res.record))
+        (!res.record || !('Roll No' in res.record && 'Course Registration No' in res.record && 'Result / Grade' in res.record))
       ) {
         notify(
           'error',
-          'Saved, but your deployed Google Apps Script may be running an older Code.gs. Copy the latest Code.gs from Setup Guide and redeploy so all 24 Govtreg columns are created and saved.'
+          'Saved, but your deployed Google Apps Script may be running an older Code.gs. Copy the latest Code.gs (v14) and redeploy so all Govtreg columns are created and saved.'
         );
       } else {
         notify(
@@ -1755,6 +1755,7 @@ export default function App() {
                 <GovtRegView
                   records={data.govtreg}
                   courses={data.settings.courses}
+                  students={data.students}
                   onSaveRecord={handleSaveGenericRecord}
                   onDeleteRecord={promptDeleteGeneric}
                   onSyncSheetColumns={async () => {
@@ -1763,7 +1764,7 @@ export default function App() {
                       await refreshData();
                       notify(
                         'success',
-                        'Govtreg tab and all 24 required columns verified/created in Google Sheets.'
+                        'Govtreg & Student Info tabs and all required columns verified/created in Google Sheets.'
                       );
                     } catch (err) {
                       notify(

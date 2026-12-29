@@ -135,6 +135,11 @@ export interface StudentRecord {
   'Certificate Receiver'?: string;
   'Certificate Handover Note'?: string;
   'Group Chat Locked'?: string;
+  'Examination Name'?: string;
+  'Subject/Department'?: string;
+  Board?: string;
+  'Passing Year'?: string;
+  Result?: string;
 }
 
 export interface CertificateCourseEntry {
@@ -287,15 +292,25 @@ export interface GovtRegRecord {
   'NID / Birth Reg': string;
   Address: string;
   'Course Name': string;
-  'Written Marks': number | string;
-  'Practical Marks': number | string;
-  'Viva Marks': number | string;
-  'Total Marks': number | string;
+  'Written Marks'?: number | string;
+  'Practical Marks'?: number | string;
+  'Viva Marks'?: number | string;
+  'Total Marks'?: number | string;
   'Result / Grade': string;
+  'Grade Point'?: string;
   'Certificate No': string;
   Status: string;
   'Student Photo': string;
   Note: string;
+  'SSC Board'?: string;
+  'SSC Passing Year'?: string;
+  'Paid Status'?: string;
+  'Registration Institute Name'?: string;
+  'Course Registration No'?: string;
+  'Certificate Taken'?: string;
+  'Certificate Taken Date'?: string;
+  'Certificate Receiver'?: string;
+  'Certificate Handover Note'?: string;
 }
 
 export interface NoticeRecord {

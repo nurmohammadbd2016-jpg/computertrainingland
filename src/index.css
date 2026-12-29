@@ -187,3 +187,78 @@
   animation: ctl-blob-drift 9s ease-in-out infinite;
   will-change: transform;
 }
+
+/* Admin-adjustable homepage & contact page font sizes (active only when != 100%) */
+.ctl-landing-root {
+  --ctl-fs-overall: 1;
+  --ctl-fs-brand: 1;
+  --ctl-fs-nav: 1;
+  --ctl-fs-hero-title: 1;
+  --ctl-fs-hero-sub: 1;
+  --ctl-fs-section-title: 1;
+  --ctl-fs-card-title: 1;
+  --ctl-fs-body: 1;
+  --ctl-fs-btn: 1;
+  --ctl-fs-footer: 1;
+}
+
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-brand {
+  font-size: calc(0.92rem * var(--ctl-fs-overall) * var(--ctl-fs-brand)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-nav {
+  font-size: calc(0.875rem * var(--ctl-fs-overall) * var(--ctl-fs-nav)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-hero-title {
+  font-size: calc(clamp(2.2rem, 4vw, 3.6rem) * var(--ctl-fs-overall) * var(--ctl-fs-hero-title)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-hero-sub {
+  font-size: calc(1rem * var(--ctl-fs-overall) * var(--ctl-fs-hero-sub)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-section-title {
+  font-size: calc(1.5rem * var(--ctl-fs-overall) * var(--ctl-fs-section-title)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-card-title {
+  font-size: calc(1rem * var(--ctl-fs-overall) * var(--ctl-fs-card-title)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-pkg-title {
+  font-size: calc(1.35rem * var(--ctl-fs-overall) * var(--ctl-fs-card-title)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-body {
+  font-size: calc(0.875rem * var(--ctl-fs-overall) * var(--ctl-fs-body)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-btn {
+  font-size: calc(0.875rem * var(--ctl-fs-overall) * var(--ctl-fs-btn)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-footer {
+  font-size: calc(0.875rem * var(--ctl-fs-overall) * var(--ctl-fs-footer)) !important;
+}
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-footer p,
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-footer a,
+.ctl-landing-root[data-fs-active="1"] .ctl-fs-footer h3 {
+  font-size: calc(0.875rem * var(--ctl-fs-overall) * var(--ctl-fs-footer)) !important;
+}
+
+@media (min-width: 640px) {
+  .ctl-landing-root[data-fs-active="1"] .ctl-fs-brand {
+    font-size: calc(1.0625rem * var(--ctl-fs-overall) * var(--ctl-fs-brand)) !important;
+  }
+  .ctl-landing-root[data-fs-active="1"] .ctl-fs-hero-sub {
+    font-size: calc(1.125rem * var(--ctl-fs-overall) * var(--ctl-fs-hero-sub)) !important;
+  }
+  .ctl-landing-root[data-fs-active="1"] .ctl-fs-section-title {
+    font-size: calc(1.875rem * var(--ctl-fs-overall) * var(--ctl-fs-section-title)) !important;
+  }
+  .ctl-landing-root[data-fs-active="1"] .ctl-fs-pkg-title {
+    font-size: calc(1.625rem * var(--ctl-fs-overall) * var(--ctl-fs-card-title)) !important;
+  }
+  .ctl-landing-root[data-fs-active="1"] .ctl-fs-body {
+    font-size: calc(0.95rem * var(--ctl-fs-overall) * var(--ctl-fs-body)) !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ctl-landing-root[data-fs-active="1"] .ctl-fs-brand {
+    font-size: calc(1.125rem * var(--ctl-fs-overall) * var(--ctl-fs-brand)) !important;
+  }
+}
+

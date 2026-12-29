@@ -77,6 +77,11 @@ const EMPTY_STUDENT = {
   'Certificate Taken Date': '',
   'Certificate Receiver': '',
   'Certificate Handover Note': '',
+  'Examination Name': '',
+  'Subject/Department': '',
+  Board: '',
+  'Passing Year': '',
+  Result: '',
 };
 
 function normalizeStudentType(raw: unknown): 'GOVT' | 'NON-GOVT' {
@@ -376,6 +381,11 @@ export function StudentsView({
       'Certificate Taken Date': normalizeDateISO(s['Certificate Taken Date']),
       'Certificate Receiver': String(s['Certificate Receiver'] || ''),
       'Certificate Handover Note': String(s['Certificate Handover Note'] || ''),
+      'Examination Name': String(s['Examination Name'] || ''),
+      'Subject/Department': String(s['Subject/Department'] || ''),
+      Board: String(s.Board || ''),
+      'Passing Year': formatPlainTextPhone(s['Passing Year'] || ''),
+      Result: String(s.Result || ''),
     });
     setError('');
     setModalOpen(true);
@@ -442,6 +452,7 @@ export function StudentsView({
         'Batch Days':
           form['Batch Days'].trim() ||
           (normalizeTimeHHMM(form['Batch Start Time']) ? 'Every Day' : ''),
+        'Passing Year': formatPlainTextPhone(form['Passing Year']),
       };
       await onSaveStudent(payload, editingRow?.rowIndex);
       setModalOpen(false);
@@ -483,6 +494,11 @@ export function StudentsView({
       'Certificate Taken Date',
       'Certificate Receiver',
       'Certificate Handover Note',
+      'Examination Name',
+      'Subject/Department',
+      'Board',
+      'Passing Year',
+      'Result',
       'Note',
     ];
     const rows = filtered.map((s) =>
@@ -1544,6 +1560,101 @@ export function StudentsView({
                       : undefined
                   }
                 />
+              </div>
+
+              {/* Last Education Section */}
+              <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
+                  Last Education
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <Field label="Examination Name">
+                    <input
+                      list="ctl-edu-exams"
+                      value={form['Examination Name']}
+                      onChange={(e) =>
+                        setForm({ ...form, 'Examination Name': e.target.value })
+                      }
+                      placeholder="e.g. SSC / HSC"
+                      className={inputClass}
+                    />
+                    <datalist id="ctl-edu-exams">
+                      <option value="JSC / JDC" />
+                      <option value="SSC" />
+                      <option value="Dakhil" />
+                      <option value="SSC (Vocational)" />
+                      <option value="HSC" />
+                      <option value="Alim" />
+                      <option value="Diploma" />
+                      <option value="Honors" />
+                      <option value="Degree" />
+                      <option value="Masters" />
+                    </datalist>
+                  </Field>
+                  <Field label="Subject/Department">
+                    <input
+                      list="ctl-edu-subjects"
+                      value={form['Subject/Department']}
+                      onChange={(e) =>
+                        setForm({ ...form, 'Subject/Department': e.target.value })
+                      }
+                      placeholder="e.g. Science"
+                      className={inputClass}
+                    />
+                    <datalist id="ctl-edu-subjects">
+                      <option value="Science" />
+                      <option value="Humanities" />
+                      <option value="Business Studies" />
+                      <option value="General" />
+                      <option value="Computer Technology" />
+                      <option value="Electrical Technology" />
+                    </datalist>
+                  </Field>
+                  <Field label="Board">
+                    <input
+                      list="ctl-edu-boards"
+                      value={form.Board}
+                      onChange={(e) =>
+                        setForm({ ...form, Board: e.target.value })
+                      }
+                      placeholder="e.g. Dinajpur"
+                      className={inputClass}
+                    />
+                    <datalist id="ctl-edu-boards">
+                      <option value="Dinajpur" />
+                      <option value="Dhaka" />
+                      <option value="Rajshahi" />
+                      <option value="Chattogram" />
+                      <option value="Cumilla" />
+                      <option value="Jashore" />
+                      <option value="Sylhet" />
+                      <option value="Barishal" />
+                      <option value="Mymensingh" />
+                      <option value="Madrasah" />
+                      <option value="Technical" />
+                    </datalist>
+                  </Field>
+                  <Field label="Passing Year">
+                    <input
+                      value={form['Passing Year']}
+                      onChange={(e) =>
+                        setForm({ ...form, 'Passing Year': e.target.value })
+                      }
+                      placeholder="e.g. 2022"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </Field>
+                  <Field label="Result">
+                    <input
+                      value={form.Result}
+                      onChange={(e) =>
+                        setForm({ ...form, Result: e.target.value })
+                      }
+                      placeholder="e.g. GPA 5.00"
+                      className={inputClass}
+                    />
+                  </Field>
+                </div>
               </div>
 
               {/* Certificate Taken Register Fields */}
